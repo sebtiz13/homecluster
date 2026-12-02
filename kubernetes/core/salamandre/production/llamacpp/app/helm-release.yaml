@@ -1,0 +1,81 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/fluxcd-community/flux2-schemas/main/helmrelease-helm-v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &name llamacpp
+spec:
+  releaseName: *name
+  interval: 1h
+  chart:
+    spec:
+      chart: llamacpp
+      version: "1.1.1"
+      sourceRef:
+        kind: HelmRepository
+        name: llamacpp
+  values:
+    image:
+      tag: server-cuda13-v1.1.0
+    strategy:
+      type: Recreate
+    podAnnotations:
+      reloader.stakater.com/auto: "true"
+    resources:
+      requests:
+        cpu: 1
+        memory: 8Gi
+      limits:
+        memory: 8Gi
+    persistence:
+      enabled: true
+    gpu:
+      vendor: nvidia
+      count: 2
+    livenessProbe:
+      enabled: true
+    readinessProbe:
+      enabled: true
+    presets:
+      enabled: true
+      rawContent: |
+        [*]
+        models-max = 2
+        threads = 1
+
+        [qwen3.8-27b]
+        hf-repo = unsloth/Qwen3.8-27B-GGUF:UD-IQ4_XS
+        load-on-startup = true
+        parallel = 3
+        kv-unified = true
+        ctx-size = 114688
+        batch-size = 2048
+        ubatch-size = 512
+        n-gpu-layers = 99
+        tensor-split = 1.1,1
+        flash-attn = on
+        cont-batching = true
+        cache-ram = 6144
+        cache-type-k = q8_0
+        cache-type-v = q8_0
+        temp = 0.6
+        top-k = 20
+        top-p = 0.95
+        min-p = 0.05
+        reasoning = on
+        reasoning-preserve = true
+        spec-type = draft-mtp
+        spec-draft-n-max = 4
+        spec-draft-p-min = 0.80
+        spec-draft-type-k = q4_0
+        spec-draft-type-v = q4_0
+
+        [bge-m3]
+        hf-repo = ggml-org/bge-m3-Q8_0-GGUF
+        load-on-startup = true
+        ctx-size = 8192
+        batch-size = 2048
+        ubatch-size = 2048
+        n-gpu-layers = 0
+        embeddings = true
+        pooling = cls
