@@ -35,8 +35,7 @@ get_vm_state() {
   local vm="$1"
   local state
 
-  state=$(virsh domstate "$vm" 2>/dev/null)
-  if [[ $? -eq 0 ]]; then
+  if state=$(virsh domstate "$vm" 2>/dev/null); then
     echo "$state" | tr -d '\r' | xargs
   else
     echo "not-found"
