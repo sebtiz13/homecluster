@@ -5,7 +5,7 @@ production environment.
 
 The local cluster have `local.vm` as base domain but this can be changed by passing `DOMAIN_NAME` environment variable.
 
-For the full list of available commands, see the [commands reference](../references/commands.md).
+For the full list of available commands, see the [commands reference](../references/mise.md#commands-reference).
 
 ## Prerequisites
 
