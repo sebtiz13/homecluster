@@ -31,6 +31,7 @@ services in our home cluster.
 
 <!-- markdownlint-disable MD033 -->
 <!-- markdownlint-disable MD045 -->
+<!-- markdownlint-disable MD013 -->
 
 | Logo                                                                                                                                    | Name                                                 | Description                                                                                                 |
 | --------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
@@ -47,7 +48,7 @@ services in our home cluster.
 | <img width="32" src="https://www.postgresql.org/media/img/about/press/elephant.png">                                                    | [PostgreSQL](https://www.postgresql.org/)            | Object-relational database                                                                                  |
 | <img width="32" src="https://raw.githubusercontent.com/traefik/traefik/master/docs/content/assets/img/traefik.logo.png">                | [Traefik proxy](https://doc.traefik.io/traefik/)     | Kubernetes Ingress Controller                                                                               |
 | <img width="32" src="https://openbao.org/img/logo-white.svg">                                                                           | [OpenBao](https://openbao.org/)                      | Secrets and encryption management system                                                                    |
-| <img width="32" src="https://victoriametrics.com/icons/favicon-32x32.webp">                                                             | [Vicoria Metrics](https://victoriametrics.com/)      | Monitoring system (like prometheus)                                                                         |
+| <img width="32" src="https://victoriametrics.com/icons/favicon-32x32.webp">                                                             | [VictoriaMetrics](https://victoriametrics.com/)      | Monitoring system (like prometheus)                                                                         |
 | <img width="32" src="https://grafana.com/static/assets/img/fav32.png">                                                                  | [Grafana](https://grafana.com/)                      | Graph dashboard for monitoring                                                                              |
 
 <!-- markdownlint-restore -->

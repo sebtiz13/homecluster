@@ -53,5 +53,5 @@ Common settings:
 
 ## Fill data
 
-1. Duplicate files from `ansible/inventories/prod/host_vars/*.yaml.tpl` and remove the `.tpl` extension
+1. Duplicate files from `ansible/inventories/production/host_vars/*.yaml.tpl` and remove the `.tpl` extension
 2. Fill the data inside each files

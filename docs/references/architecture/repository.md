@@ -1,6 +1,6 @@
 # Repository architecture
 
-## [Cluster](/kubernetetes/)
+## [Cluster](/kubernetes/)
 
 ### Available cluster
 
@@ -11,7 +11,6 @@
 
 - `base`: Reserved folder for **Flux**
 - `config`: Public global configuration
-- `charts`: Manage charts repositories
 - `crds`: Manage applications CRDs
 - `core`: Core applications (required for other apps)
 - `services`: Applications doesn't depend on each other
@@ -26,4 +25,4 @@ Files for provisioning clusters.
 
 ## [Tasks](/.mise/)
 
-Files for manage project commands.
+[Mise](../mise.md) tasks that manage project commands.
