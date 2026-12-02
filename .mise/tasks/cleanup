@@ -4,7 +4,9 @@
 set -euo pipefail
 
 echo "Clean development environment..."
-CAROOT="${OUT_DIR}/vms" mkcert -uninstall
-rm -rf "${OUT_DIR}"/kubeconfig/*.dev.yaml
+if [[ -d "${OUT_DIR}/vms" ]]; then
+  CAROOT="${OUT_DIR}/vms" mkcert -uninstall
+fi
+rm -rf "${OUT_DIR}/kubeconfig/dev.yaml"
 rm -rf "${OUT_DIR}/credentials/dev"
 rm -rf "${OUT_DIR}/vms"
