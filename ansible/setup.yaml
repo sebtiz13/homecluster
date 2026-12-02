@@ -26,8 +26,18 @@
           | map('extract', hostvars, 'kubeconfig_tmp_path')
           | select('defined')
           | join(':') }}"
-        KUBECONFIG="${CONFIGS}" kubectl config view --merge --flatten \
-          > "{{ local_kubeconfig }}"
+        # Keep contexts of nodes not targeted by this run (e.g. --host)
+        SOURCES="${CONFIGS}"
+        if [ -f "{{ local_kubeconfig }}" ]; then
+          SOURCES="${SOURCES:+${SOURCES}:}${local_kubeconfig}"
+        fi
+        if [ -z "${SOURCES}" ]; then
+          echo "No node kubeconfig available, skipping merge"
+          exit 0
+        fi
+        KUBECONFIG="${SOURCES}" kubectl config view --merge --flatten \
+          > "{{ local_kubeconfig }}.tmp"
+        mv "{{ local_kubeconfig }}.tmp" "{{ local_kubeconfig }}"
         chmod 600 "{{ local_kubeconfig }}"
 
     - name: Remove temporary kubeconfig files
