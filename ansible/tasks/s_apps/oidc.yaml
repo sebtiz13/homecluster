@@ -48,6 +48,14 @@
         - "{{ external_urls.nextcloud }}/apps/user_oidc/code"
       post_logout_redirect_uris:
         - "{{ external_urls.nextcloud }}/"
+    - name: OpenWebUI
+      path_name: openwebui
+      project_id: "{{ zitadel_pub_project_id }}"
+      redirect_uris:
+        - "{{ external_urls.openwebui }}/oauth/oidc/callback"
+      post_logout_redirect_uris:
+        - "{{ external_urls.openwebui }}/"
+        - "{{ external_urls.openwebui }}/auth"
 
 - name: Zitadel | Create baku oidc access # noqa: var-naming[no-role-prefix]
   ansible.builtin.include_role:

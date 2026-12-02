@@ -10,4 +10,5 @@ external_urls:
   nextcloud: https://cloud.{{ domain_name }}
   grafana: https://monitor.{{ domain_name }}
   litellm: https://litellm.{{ domain_name }}
+  openwebui: https://chat.{{ domain_name }}
   baku_s3: https://baku.{{ domain_name }}:3882 # S3 url
