@@ -44,9 +44,6 @@
     src: modules/system.conf
     mode: "u=rw,g=r,o=r"
 
-- name: Setup it87 driver with DKMS
-  when: "'installed' not in dkms_check.stdout"
-
 - name: Ensure it87 module is loaded in running kernel
   community.general.modprobe:
     name: it87
