@@ -25,6 +25,13 @@
       redirect_uris:
         - http://localhost:8000/*
       post_logout_redirect_uris: []
+    - name: LiteLLM
+      path_name: litellm
+      project_id: "{{ zitadel_dev_project_id }}"
+      redirect_uris:
+        - "{{ external_urls.litellm }}/sso/callback"
+      post_logout_redirect_uris:
+        - "{{ external_urls.litellm }}/"
 
     # Publics apps
     - name: Forgejo
