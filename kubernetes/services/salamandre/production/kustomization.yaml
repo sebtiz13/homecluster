@@ -8,3 +8,4 @@ resources:
   - ../base/forgejo
   - ../base/backup
   - ../base/wallabag
+  - openwebui

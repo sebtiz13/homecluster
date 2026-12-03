@@ -1,0 +1,21 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: openwebui-role
+spec:
+  cluster:
+    name: postgres16
+  name: openwebui
+  login: true
+  passwordSecret:
+    name: openwebui-db-credentials
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: openwebui-db
+spec:
+  cluster:
+    name: postgres16
+  name: openwebui
+  owner: openwebui

@@ -1,0 +1,103 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/fluxcd-community/flux2-schemas/main/helmrelease-helm-v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &name litellm
+spec:
+  releaseName: *name
+  interval: 1h
+  chart:
+    spec:
+      chart: litellm-helm
+      version: "1.108.22"
+      sourceRef:
+        kind: HelmRepository
+        name: litellm
+  values:
+    masterkeySecretName: "litellm-secrets"
+    masterkeySecretKey: "master_key"
+
+    # Inject OIDC secrets
+    environmentSecrets:
+      - litellm-oidc
+
+    envVars:
+      PROXY_BASE_URL: "https://litellm.${DOMAIN_NAME}"
+      GENERIC_CLIENT_ID: "$(clientID)"
+      GENERIC_CLIENT_SECRET: "$(clientSecret)"
+      GENERIC_AUTHORIZATION_ENDPOINT: "https://sso.${DOMAIN_NAME}/oauth/v2/authorize"
+      GENERIC_TOKEN_ENDPOINT: "https://sso.${DOMAIN_NAME}/oauth/v2/token"
+      GENERIC_USERINFO_ENDPOINT: "https://sso.${DOMAIN_NAME}/oidc/v1/userinfo"
+      GENERIC_USER_ROLE_ATTRIBUTE: "attributes.litellm_role"
+
+    db:
+      useExisting: true
+      deployStandalone: false
+      endpoint: "postgres16-rw.database.svc.cluster.local:5432"
+      database: "litellm"
+      secret:
+        name: "litellm-db-credentials"
+
+    proxy_config:
+      general_settings:
+        master_key: "os.environ/PROXY_MASTER_KEY"
+        database_url: "os.environ/DATABASE_URL"
+        disable_env_credential_login: true
+        store_model_in_db: true
+        store_prompts_in_spend_logs: true
+
+      model_list:
+        - model_name: "text-embedding-bge-m3"
+          litellm_params:
+            model: "openai/bge-m3"
+            custom_llm_provider: "openai"
+            hf_model_name: "ggml-org/bge-m3-Q8_0-GGUF"
+            api_base: "http://llamacpp.ai.svc.cluster.local:9931/v1"
+            api_key: "dummy"
+          model_info:
+            mode: embedding
+            custom_llm_provider: "local"
+            pricing_provider: "custom_openai"
+            input_cost_per_token: 0
+            output_cost_per_token: 0
+            base_model: "bge-m3"
+            discoverable: false
+        # Main model raw options
+        - model_name: "qwen3.8-27B"
+          litellm_params:
+            model: "qwen3.8-27b"
+            custom_llm_provider: "custom_openai"
+            hf_model_name: "unsloth/Qwen3.8-27B-GGUF"
+            api_base: "http://llamacpp.ai.svc.cluster.local:9931/v1"
+            api_key: "dummy"
+          model_info:
+            mode: "chat"
+            pricing_provider: "custom_openai"
+            input_cost_per_token: 0
+            output_cost_per_token: 0
+            base_model: "qwen3.8-27b"
+            supports_vision: true
+            supports_reasoning: true
+            reasoning_effort_levels: ["none", "low", "medium", "high", "xhigh"]
+            default_reasoning_effort: "medium"
+            supports_none_reasoning_effort: true
+            supports_low_reasoning_effort: true
+            supports_medium_reasoning_effort: true
+            supports_high_reasoning_effort: true
+            supports_xhigh_reasoning_effort: true
+
+    # Ingress Traefik + Cert-Manager
+    ingress:
+      enabled: true
+      className: "traefik"
+      annotations:
+        traefik.ingress.kubernetes.io/router.entrypoints: "websecure"
+      hosts:
+        - host: &host litellm.${DOMAIN_NAME}
+          paths:
+            - path: /
+              pathType: ImplementationSpecific
+      tls:
+        - hosts:
+            - *host

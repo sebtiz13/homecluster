@@ -11,3 +11,6 @@ resources:
   - ../base/database
   - ../base/zitadel
   - nvidia-device-plugin
+  - llamacpp
+  - litellm
+  - qdrant
