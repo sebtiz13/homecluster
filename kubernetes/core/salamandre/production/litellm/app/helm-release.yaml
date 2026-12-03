@@ -71,6 +71,7 @@ spec:
             hf_model_name: "unsloth/Qwen3.8-27B-GGUF"
             api_base: "http://llamacpp.ai.svc.cluster.local:9931/v1"
             api_key: "dummy"
+            allowed_openai_params: ["reasoning_effort"]
           model_info:
             mode: "chat"
             pricing_provider: "custom_openai"
