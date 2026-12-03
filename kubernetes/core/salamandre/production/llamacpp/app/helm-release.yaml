@@ -24,9 +24,9 @@ spec:
     resources:
       requests:
         cpu: 1
-        memory: 8Gi
+        memory: 10Gi
       limits:
-        memory: 8Gi
+        memory: 10Gi
     persistence:
       enabled: true
     gpu:
@@ -41,7 +41,7 @@ spec:
       rawContent: |
         [*]
         models-max = 2
-        threads = 1
+        threads = 2
 
         [qwen3.8-27b]
         hf-repo = unsloth/Qwen3.8-27B-GGUF:UD-IQ4_XS
