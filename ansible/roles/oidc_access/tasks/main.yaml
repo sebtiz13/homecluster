@@ -18,7 +18,7 @@
   register: zitadel_app
 
 - name: Create zitadel application
-  when: zitadel_app.json.result is not defined
+  when: zitadel_app.json.result is not defined or (zitadel_app.json.result | length) == 0
   ansible.builtin.uri:
     url: "{{ zitadel_internal_url }}/management/v1/projects/{{ project_id }}/apps/oidc"
     method: POST
@@ -41,7 +41,7 @@
   register: zitadel_app_n
   changed_when: zitadel_app_n.status == 200
 - name: Refresh zitadel oidc client secret
-  when: zitadel_app.json.result is defined
+  when: zitadel_app.json.result is defined and (zitadel_app.json.result | length) > 0
   ansible.builtin.uri:
     url: "{{ zitadel_internal_url }}/management/v1/projects/{{ project_id }}/apps/{{ zitadel_app.json.result.0.id }}/oidc_config/_generate_client_secret"
     method: POST

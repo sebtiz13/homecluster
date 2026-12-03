@@ -44,6 +44,13 @@
     path: /var/run/reboot-required
   register: reboot_required_file
 
+- name: Check DKMS status # noqa: var-naming[no-role-prefix]
+  when: reboot_required_file.stat.exists
+  ansible.builtin.command: dkms status
+  register: dkms_check
+  changed_when: false
+  failed_when: false
+
 - name: Assert critical DKMS modules are installed
   when: reboot_required_file.stat.exists
   ansible.builtin.assert:
