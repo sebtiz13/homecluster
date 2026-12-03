@@ -9,6 +9,8 @@ spec:
   interval: 10m0s
   prune: true
   wait: true
+  dependsOn:
+    - name: cert-manager
   path: ./kubernetes/core/salamandre/base/database/app
   sourceRef:
     kind: GitRepository

@@ -7,6 +7,12 @@ metadata:
 spec:
   releaseName: *name
   interval: 1h
+  # Wait until the webhook Deployment is ready so that "cert-manager Ready"
+  # actually means its validating webhook is serving. Without this, a dependent
+  # HelmRelease (e.g. the barman plugin, which creates cert-manager objects) can
+  # be applied before the webhook has endpoints and fail with:
+  # "no endpoints available for service \"cert-manager-webhook\"".
+  wait: true
   chart:
     spec:
       chart: cert-manager
