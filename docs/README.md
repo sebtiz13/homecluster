@@ -12,6 +12,7 @@
 
 - **Architecture**
   - [Repository](./references/architecture/repository.md)
+- [Mise](./references/mise.md)
 - [Roadmap](./references/roadmap.md)
 - [Backup & Restore](./references/backup-restore.md)
 - [Storage](./references/storage.md)

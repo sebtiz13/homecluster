@@ -5,7 +5,7 @@ production environment.
 
 The local cluster have `local.vm` as base domain but this can be changed by passing `DOMAIN_NAME` environment variable.
 
-For the full list of available commands, see the [commands reference](../references/commands.md).
+For the full list of available commands, see the [commands reference](../references/mise.md#commands-reference).
 
 ## Prerequisites
 
@@ -38,7 +38,6 @@ Create an config file with `dnsmasq` (in `/etc/NetworkManager/dnsmasq.d/<name>.c
 local=/vm/
 address=/.local.vm/192.168.12.10
 address=/baku.local.vm/192.168.12.11
-address=/metrics.local.vm/192.168.12.11
 address=/monitor.local.vm/192.168.12.11
 ```
 
@@ -49,8 +48,8 @@ address=/monitor.local.vm/192.168.12.11
 Add the following line in `/etc/hosts` file:
 
 ```conf
-192.168.12.10 local.vm secrets.local.vm sso.local.vm git.local.vm
-192.168.12.11 baku.local.vm metrics.local.vm monitor.local.vm
+192.168.12.10 local.vm secrets.local.vm sso.local.vm git.local.vm cloud.local.vm vault.local.vm
+192.168.12.11 baku.local.vm monitor.local.vm
 ```
 
 ## Quick start
@@ -63,14 +62,8 @@ mise run cluster:deploy dev
 
 ### Virtual machines
 
-Each command accepts an optional `--host <hostname>` flag to target a single node.
-
-| Commands              | Description            |
-| --------------------- | ---------------------- |
-| `mise run vm:create`  | Create one or all VMs  |
-| `mise run vm:destroy` | Destroy one or all VMs |
-| `mise run vm:start`   | Start one or all VMs   |
-| `mise run vm:stop`    | Stop one or all VMs    |
+Virtual machines are managed with the `vm:*` tasks, see the
+[Virtual machines section of the Mise reference](../references/mise.md#virtual-machines-development-only).
 
 ### Connect to virtual machine
 

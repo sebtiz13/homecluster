@@ -22,13 +22,10 @@ Deep dive :
 You can manually create an custom backup at anytime with following commands :
 
 ```sh
-mise run backup:create [--date <YYYYMMDD>] [--full] <environment>
+mise run backup:create [--full] <environment>
 ```
 
-| Flag                | Description                                                           |
-| ------------------- | --------------------------------------------------------------------- |
-| `--date <YYYYMMDD>` | Force a specific date backup (mainly for testing). Defaults to today. |
-| `-f, --full`        | Force a full backup, ignoring incremental logic.                      |
+> `--full` forces a full backup, ignoring incremental logic.
 
 ## Restore
 
