@@ -21,7 +21,7 @@ spec:
           nodeName: salamandre
           containers:
           - name: backup-runner
-            image: ghcr.io/sebtiz13/homecluster/backup-tools:eee977d
+            image: ghcr.io/sebtiz13/homecluster/backup-tools:a29f087
             command: ["/bin/bash", "/app/backup.sh"]
             env:
             - name: POD_NAME
