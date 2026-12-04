@@ -6,4 +6,3 @@ resources:
   - gotk-components.yaml
   - gotk-sync.yaml
   - alert.yaml
-  - pod-monitor.yaml

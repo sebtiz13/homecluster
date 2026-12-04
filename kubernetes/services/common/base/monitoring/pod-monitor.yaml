@@ -7,10 +7,16 @@
 # selects on). Per-resource readiness (gotk_resource_info) comes from
 # kube-state-metrics customResourceState in prometheus-stack.yaml; this
 # covers controller-level metrics (reconcile durations, workqueues, errors).
+#
+# Lives here (Flux-managed) rather than in kubernetes/base/.../flux-system
+# because the monitoring.coreos.com CRDs only exist once the `crds`
+# Kustomization has been reconciled — applying it at bootstrap time fails
+# with "Failed to find exact match for monitoring.coreos.com/v1.PodMonitor".
 apiVersion: monitoring.coreos.com/v1
 kind: PodMonitor
 metadata:
   name: flux-system
+  namespace: flux-system
   labels:
     app.kubernetes.io/part-of: flux
     app.kubernetes.io/component: monitoring
