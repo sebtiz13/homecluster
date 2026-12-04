@@ -1,7 +1,7 @@
 FROM debian:trixie-slim
 
 # renovate: datasource=github-releases depName=kubernetes/kubernetes
-ARG KUBE_VERSION="v1.34.2"
+ARG KUBE_VERSION="v1.37.3"
 # renovate: datasource=github-releases depName=jqlang/jq
 ARG JQ_VERSION="1.8.1"
 # renovate: datasource=github-releases depName=rclone/rclone
