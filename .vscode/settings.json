@@ -7,24 +7,24 @@
     "*.conf.j2": "properties",
     "*.json.j2": "json",
     "*.xml.j2": "xml",
-    "**/ansible/{site,salamandre,baku}.yaml": "ansible",
+    "**/ansible/{k3s_*,vms_*,setup}.yaml": "ansible",
     "**/ansible/**/{handlers,tasks}/**/*.yaml": "ansible",
-    ".mise/tasks/**/*": "shellscript"
+    ".mise/tasks/**/*": "shellscript",
   },
   "[yaml]": {
-    "editor.formatOnSave": false
+    "editor.formatOnSave": false,
   },
   "[jsonc]": {
-    "editor.defaultFormatter": "vscode.json-language-features"
+    "editor.defaultFormatter": "vscode.json-language-features",
   },
   "yaml.schemaStore.enable": true,
   "yaml.schemas": {
-    "kubernetes": "./kubernetes/**/*.yaml"
+    "kubernetes": "./kubernetes/**/*.yaml",
   },
   "vs-kubernetes": {
     "vs-kubernetes.crd-code-completion": "enabled",
     "vs-kubernetes.suppress-kubectl-not-found-alerts": true,
     "vs-kubernetes.suppress-helm-not-found-alerts": true,
-    "checkForMinikubeUpgrade": false
+    "checkForMinikubeUpgrade": false,
   },
 }
