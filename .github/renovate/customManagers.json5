@@ -40,17 +40,5 @@
       ],
       datasourceTemplate: "{{#if datasource}}{{{datasource}}}{{else}}github-releases{{/if}}",
     },
-    {
-      customType: "regex",
-      description: ["Process Makefile versions"],
-      fileMatch: ["(^|/)Makefile$"],
-      matchStrings: [
-        // # renovate: datasource=github-releases depName=mike-engel/jwt-cli
-        // JWT_VERSION := 6.1.0
-        "datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n.+:= (&\\S+\\s)?(?<currentValue>\\S+)",
-      ],
-      datasourceTemplate: "{{#if datasource}}{{{datasource}}}{{else}}github-releases{{/if}}",
-      versioningTemplate: "semver",
-    },
   ],
 }
