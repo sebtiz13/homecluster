@@ -1,0 +1,57 @@
+// Zed settings — mirror of .vscode/settings.json for this repository.
+// Docs: https://zed.dev/docs/configuring-zed
+{
+  // Same file associations as VSCode's `files.associations`
+  "file_types": {
+    "YAML": ["*.yaml.j2"],
+    "Properties": ["*.conf.j2"],
+    "JSON": ["*.json.j2"],
+    "XML": ["*.xml.j2"],
+    // Files VSCode associates to the "ansible" language
+    "Ansible": [
+      "**/ansible/k3s_*.yaml",
+      "**/ansible/vms_*.yaml",
+      "**/ansible/setup.yaml",
+      "**/ansible/**/handlers/**/*.yaml",
+      "**/ansible/**/tasks/**/*.yaml",
+    ],
+    "Shell Script": [".mise/tasks/**/*"],
+  },
+
+  "languages": {
+    // Same as VSCode's "[yaml]": { "editor.formatOnSave": false }
+    "YAML": {
+      "format_on_save": "off",
+    },
+  },
+
+  "lsp": {
+    "ansible": {
+      "settings": {
+        "python": {
+          "interpreterPath": "ansible/.venv/bin/python",
+        },
+        "validation": {
+          "enabled": true,
+          "lint": {
+            "enabled": true,
+            "path": "ansible/.venv/bin/ansible-lint",
+          },
+        },
+      },
+    },
+    "yaml-language-server": {
+      "settings": {
+        "yaml": {
+          "schemaStore": {
+            "enable": true,
+          },
+          "completion": true,
+          "schemas": {
+            "kubernetes": "kubernetes/**/*.yaml",
+          },
+        },
+      },
+    },
+  },
+}
