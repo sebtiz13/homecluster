@@ -21,6 +21,8 @@
   "yaml.schemas": {
     "kubernetes": "./kubernetes/**/*.yaml",
   },
+  // renovate: datasource=github-releases depName=kubernetes/kubernetes
+  "yaml.kubernetesVersion": "v1.37.3",
   "vs-kubernetes": {
     "vs-kubernetes.crd-code-completion": "enabled",
     "vs-kubernetes.suppress-kubectl-not-found-alerts": true,

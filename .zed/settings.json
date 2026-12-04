@@ -47,6 +47,8 @@
             "enable": true,
           },
           "completion": true,
+          // renovate: datasource=github-releases depName=kubernetes/kubernetes
+          "kubernetesVersion": "v1.37.3",
           "schemas": {
             "kubernetes": "kubernetes/**/*.yaml",
           },
