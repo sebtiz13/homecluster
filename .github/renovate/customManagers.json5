@@ -31,6 +31,20 @@
     },
     {
       customType: "regex",
+      description: ["Process editor settings (kubernetesVersion in .zed/.vscode settings.json)"],
+      fileMatch: [
+        "(^|/)\\.zed/settings\\.json$",
+        "(^|/)\\.vscode/settings\\.json$"
+      ],
+      matchStrings: [
+        // // renovate: datasource=github-releases depName=kubernetes/kubernetes
+        // "kubernetesVersion": "v1.37.3",
+        "datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n\\s*\\\"[^\\\"]*\\\": \\\"(?<currentValue>[^\\\"]+)\\\"",
+      ],
+      datasourceTemplate: "{{#if datasource}}{{{datasource}}}{{else}}github-releases{{/if}}",
+    },
+    {
+      customType: "regex",
       description: ["Process Dockerfile ARG versions"],
       fileMatch: ["(^|/)kubernetes/.+Dockerfile$"],
       matchStrings: [
