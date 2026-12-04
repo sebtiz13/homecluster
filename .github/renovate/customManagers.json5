@@ -4,10 +4,10 @@
   customManagers: [
     {
       customType: "regex",
-      description: ["Process custom dependencies"],
+      description: ["Process custom dependencies on yaml"],
       fileMatch: [
         "(^|/)ansible/.+\\.ya?ml(?:\\.j2)?$",
-        "(^|/)kubernetes/.+\\.ya?ml$",
+        "(^|/)kubernetes/.+\\.ya?ml$"
       ],
       matchStrings: [
         // # renovate: datasource=github-releases depName=k3s-io/k3s
@@ -28,6 +28,17 @@
       matchStrings: ["imageName: (?<depName>\\S+):(?<currentValue>\\S+)"],
       datasourceTemplate: "docker",
       versioningTemplate: "regex:^(?<major>\\d+)\\.(?<minor>\\d+)-(?<compatibility>\\S+)$",
+    },
+    {
+      customType: "regex",
+      description: ["Process Dockerfile ARG versions"],
+      fileMatch: ["(^|/)kubernetes/.+Dockerfile$"],
+      matchStrings: [
+        // # renovate: datasource=github-releases depName=kubernetes/kubernetes
+        // ARG KUBE_VERSION="v1.34.2"
+        "datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\nARG \\w+=['\"]?(?<currentValue>[^'\"\\s]+)['\"]?",
+      ],
+      datasourceTemplate: "{{#if datasource}}{{{datasource}}}{{else}}github-releases{{/if}}",
     },
     {
       customType: "regex",
