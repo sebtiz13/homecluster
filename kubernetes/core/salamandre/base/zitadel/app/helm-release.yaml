@@ -47,8 +47,8 @@ spec:
               Machine:
                 Username: zitadel-console-sa
                 Name: Console
-              MachineKey:
-                Type: 1
+              Pat:
+                ExpirationDate: "2099-01-01T00:00:00Z"
         DefaultInstance:
           SMTPConfiguration:
             FromName: Zitadel

@@ -14,7 +14,6 @@ project commands:
 - [mkcert](https://github.com/FiloSottile/mkcert)
 - [jq](https://stedolan.github.io/jq/)
 - [yq](https://mikefarah.gitbook.io/yq)
-- [jwt](https://github.com/mike-engel/jwt-cli)
 - [kubectl](https://kubernetes.io/docs/reference/kubectl/)
 - [Flux](https://fluxcd.io/flux/cmd/)
 
