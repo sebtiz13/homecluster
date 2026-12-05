@@ -25,51 +25,22 @@
 ##
 # Retrieve console token
 ##
-- name: Zitadel | Retrieve console key
+- name: Zitadel | Retrieve console PAT
   delegate_to: localhost
   kubernetes.core.k8s_info:
     kubeconfig: "{{ local_kubeconfig }}"
     context: salamandre
     kind: Secret
-    name: "zitadel-console-sa"
+    name: "zitadel-console-sa-pat"
     namespace: "{{ apps_zitadel.namespace }}"
     wait: true
-  register: zitadel_console_key
-  failed_when: (zitadel_console_key.resources | length) == 0
-- name: Zitadel | Generate console JWT token
-  delegate_to: localhost
-  vars:
-    key: "{{ zitadel_console_key.resources.0.data['zitadel-console-sa.json'] | b64decode | from_json }}"
-    payload:
-      iss: "{{ key.userId }}"
-      sub: "{{ key.userId }}"
-      aud: "{{ external_urls.zitadel }}"
-    expire: 1hr
-  ansible.builtin.shell: |-
-    echo "{{ key.key }}" > /tmp/zitadel.pem
-    jwt encode --no-typ --alg=RS256 --kid={{ key.keyId }} \
-      --exp="{{ expire }}" --secret=@/tmp/zitadel.pem -- '{{ payload | to_json }}'
-    rm /tmp/zitadel.pem &> /dev/null
-  register: zitadel_console_jwt
-  changed_when: false
-  failed_when: zitadel_console_jwt.stderr != ''
-- name: Zitadel | Retrieve console token
-  ansible.builtin.uri:
-    url: "{{ zitadel_internal_url }}/oauth/v2/token"
-    method: POST
-    headers:
-      Host: "{{ apps_zitadel.domain_name }}"
-    return_content: true
-    status_code: 200
-    body_format: form-urlencoded
-    body:
-      grant_type: urn:ietf:params:oauth:grant-type:jwt-bearer
-      scope: "openid urn:zitadel:iam:org:project:id:zitadel:aud"
-      assertion: "{{ zitadel_console_jwt.stdout }}"
-  register: zitadel_console_token1
+  register: zitadel_console_pat
+  failed_when: (zitadel_console_pat.resources | length) == 0
+
 - name: Zitadel | Store console token
   ansible.builtin.set_fact:
-    zitadel_console_token: "{{ zitadel_console_token1.json.access_token }}"
+    zitadel_console_token: "{{ zitadel_console_pat.resources[0].data['pat'] | b64decode | trim }}"
+  no_log: true
 
 ##
 # Retrieve projects
