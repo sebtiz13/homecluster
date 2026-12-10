@@ -55,7 +55,7 @@ spec:
         tensor-split = 1.1,1
         flash-attn = on
         cont-batching = true
-        cache-ram = 6144
+        cache-ram = 0
         cache-type-k = q8_0
         cache-type-v = q8_0
         temp = 0.6
