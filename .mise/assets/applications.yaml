@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=./applications.schema.json
+# List of applications configuration. For documentation follow the schema
+applications:
+  ##
+  # Salamandre
+  ##
+  openbao:
+    cluster: salamandre
+    namespace: openbao
+    subdomain: secrets
+  database:
+    cluster: salamandre
+    namespace: database
+    secret_sync:
+      - cnpg-s3-credentials
+      - cnpg-user-credentials
+  zitadel:
+    cluster: salamandre
+    namespace: zitadel
+    subdomain: secrets
+
+  ##
+  # Baku
+  ##
+  seaweedfs:
+    cluster: baku
+    namespace: seaweedfs
+    subdomain: baku
