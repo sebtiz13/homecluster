@@ -1,4 +1,5 @@
 .ansible/
 ansible/.venv/
 out/
+fnox.local.toml
 todo

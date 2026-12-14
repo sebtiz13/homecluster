@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Applications configurations list",
+  "type": "object",
+  "required": ["applications"],
+  "additionalProperties": false,
+  "properties": {
+    "applications": {
+      "description": "List of available applications",
+      "type": "object",
+      "patternProperties": {
+        "^[a-z_-]+$": {
+          "$ref": "#/$defs/applicationConfig"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "$defs": {
+    "applicationConfig": {
+      "type": "object",
+      "description": "Application configuration",
+      "required": ["cluster", "namespace"],
+      "additionalProperties": false,
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Defined on which cluster is deployed (this is for build openbao path : \"<cluster>/data/<app_name>/<...>\")",
+          "enum": ["baku", "salamandre"]
+        },
+        "namespace": {
+          "type": "string",
+          "description": "Application namespace"
+        },
+        "subdomain": {
+          "type": "string",
+          "description": "Application subdomain (ex: \"secrets\" will be build to \"secrets.domain.tld\")"
+        }
+      }
+    }
+  }
+}

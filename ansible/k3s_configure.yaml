@@ -9,21 +9,13 @@
 
     - name: Store applications informations
       ansible.builtin.set_fact:
-        # openbao_api_url: "" # Defined in roles/penbao/tasks/auth.yaml
-        # openbao_root_token: "" # Defined in roles/openbao/tasks/auth.yaml
         # zitadel_internal_url: "" # Defined in roles/apps_zitadel/tasks/auth.yaml
         # zitadel_console_token: "" # Defined in roles/apps_zitadel/tasks/auth.yaml
         apps_zitadel:
           release_name: zitadel
           namespace: zitadel
           domain_name: "{{ external_urls.zitadel | replace('https://', '') }}"
-  roles:
-    - role: openbao
-      tags: openbao
   post_tasks:
-    - name: OpenBao | Fill applications secrets
-      ansible.builtin.import_tasks: tasks/s_core_apps_secrets.yaml
-
     - name: Wait until database is ready
       delegate_to: localhost
       kubernetes.core.k8s_info:
@@ -44,9 +36,6 @@
   hosts: salamandre
   tags: kubernetes
   pre_tasks:
-    - name: OpenBao | Authenticate console
-      when: "'openbao' in ansible_skip_tags"
-      ansible.builtin.import_tasks: roles/openbao/tasks/auth.yaml
     - name: Zitadel | Authenticate console
       when: "'zitadel' in ansible_skip_tags"
       ansible.builtin.import_tasks: roles/apps_zitadel/tasks/auth.yaml
