@@ -43,7 +43,7 @@ for host in "${HOSTS[@]}"; do
 done
 
 ###
-# Deploy Flux (run in parallel)
+# Bootstrap Flux (run in parallel)
 ###
 cmd=()
 for i in "${!HOSTS[@]}"; do
@@ -51,3 +51,11 @@ for i in "${!HOSTS[@]}"; do
   cmd+=(apps:flux:bootstrap "${HOSTS[$i]}")
 done
 mise run "${cmd[@]}"
+
+###
+# Bootstrap OpenBao
+###
+if contains_element salamandre "${HOSTS[@]}"; then
+  mise run apps:openbao:bootstrap
+  mise run apps:vaultwarden:bootstrap
+fi

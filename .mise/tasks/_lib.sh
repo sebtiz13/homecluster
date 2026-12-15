@@ -75,6 +75,18 @@ check_command() {
   fi
 }
 
+# Check if array contains an element
+# Usage: contains_element <element> <array>
+contains_element() {
+  local target="$1"
+  shift
+  local element
+  for element in "$@"; do
+    [[ "$element" == "$target" ]] && return 0
+  done
+  return 1
+}
+
 
 ###
 # Log methods
