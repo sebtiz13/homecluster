@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #MISE description="Bootstrap OpenBao (initialize it and configure required engines/auth)"
 #MISE secrets=["DOMAIN_NAME"]
+#MISE depends=["init"]
 
 set -euo pipefail
 
@@ -57,12 +58,7 @@ wait_for_openbao() {
     return 1
 }
 
-wait_timeout=300s
-if ! kubectl wait --context=salamandre --for=jsonpath='{.status.phase}'=Active \
-    "namespace/$APP_NAMESPACE" --timeout=$wait_timeout >/dev/null; then
-  log_error "Namespace \"$APP_NAMESPACE\" doesn't exist after $wait_timeout"
-  exit 1
-fi
+wait_namespace "$APP_NAMESPACE" salamandre
 
 
 ###

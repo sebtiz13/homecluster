@@ -46,8 +46,3 @@ ovh_credentials:
 #
 # Default: `{{ root_domain }}`
 # k3s_domain: ""
-
-# The root domains used for each cluster to define sub domains CNAME
-root_domains:
-  salamandre: "salamandre.{{ root_domain }}"
-  baku: "baku.{{ root_domain }}"

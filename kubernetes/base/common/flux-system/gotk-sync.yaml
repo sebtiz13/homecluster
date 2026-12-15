@@ -8,7 +8,7 @@ spec:
   interval: 1h
   timeout: 5m
   ref:
-    branch: ${GIT_BRANCH:=main}
+    branch: ${GIT_BRANCH}
   url: ${GIT_REPO_URL}
   ignore: |-
     # exclude all

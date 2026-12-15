@@ -1,26 +1,53 @@
 #!/usr/bin/env bash
-# TODO: depends on "credentials:generate" when manjaro update mise (https://github.com/jdx/mise/pull/8881)
 #MISE description="Bootstrap the cluster (setup flux and CA)"
+#MISE secrets=["DOMAIN_NAME"]
 #MISE depends=["init"]
 #USAGE flag "--host <host>" help="Limit to only specified machine" {
 #USAGE   choices "salamandre" "baku" "all"
 #USAGE   default "all"
 #USAGE }
-#USAGE arg "<environment>" env="ENVIRONMENT" help="Targeted environment" {
-#USAGE   choices "dev" "production"
-#USAGE }
-#USAGE arg "[domain]" env="DOMAIN_NAME" help="Domain name"
 
 set -euo pipefail
-# shellcheck disable=SC1091
-source "$(dirname "$0")/../_lib.sh"
 
-# Validate and parse arguments
-ENVIRONMENT="${usage_environment?}"
-DOMAIN_NAME="${usage_domain:-}"
+# shellcheck source=.mise/tasks/_lib.sh
+source "$MISE_PROJECT_ROOT/.mise/tasks/_lib.sh"
 
-validate_args "$ENVIRONMENT" "$DOMAIN_NAME"
-DOMAIN_NAME=$(resolve_domain "$ENVIRONMENT" "$DOMAIN_NAME")
+check_kubeconfig
 
-yq -i "._domain = \"$DOMAIN_NAME\"" "${OUT_DIR?}/credentials/${ENVIRONMENT}/admin_passwords.yaml"
-run_ansible k3s_bootstrap "$ENVIRONMENT" "$DOMAIN_NAME" "$(limit_flag "${usage_host?}")"
+# Variables
+# End variables
+
+# All hosts
+if [ "${usage_host:-}" == "all" ]; then
+  HOSTS=(salamandre baku)
+else
+  HOSTS=("${usage_host:-}")
+fi
+
+export MISE_TASK_OUTPUT=prefix
+export MISE_TASK_TIMINGS=1
+
+###
+
+###
+# Wait until node is ready
+###
+for host in "${HOSTS[@]}"; do
+  log_notice "Waiting for node \"$host\"..."
+  wait_timeout=300s
+  if ! kubectl wait --context="$host" --for=create --for=condition=Ready \
+      "node/$host" --timeout=$wait_timeout >/dev/null; then
+    log_error "Node \"$host\" doesn't ready after $wait_timeout"
+    exit 1
+  fi
+done
+
+###
+# Deploy Flux (run in parallel)
+###
+cmd=()
+for i in "${!HOSTS[@]}"; do
+  [ "$i" -gt 0 ] && cmd+=(":::")
+  cmd+=(apps:flux:bootstrap "${HOSTS[$i]}")
+done
+mise run "${cmd[@]}"

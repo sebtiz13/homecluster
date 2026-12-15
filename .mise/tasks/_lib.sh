@@ -154,10 +154,33 @@ get_application_host() {
 # Kubernetes
 ###
 
+# Check if $KUBECONFIG file exist
+check_kubeconfig() {
+  if [ ! -f "$KUBECONFIG" ]; then
+    log_error "Kubeconfig for your environment doesn't exist. Please run \"mise run node:setup\" first."
+    exit 1
+  fi
+}
+
 # Ping an cluster
 # Usage: ping_cluster <cluster>
 ping_cluster() {
   kubectl cluster-info --request-timeout=60s --context="$1" >/dev/null 2>&1
+}
+
+# Waiting namespace to be available
+# Usage: wait_namespace <namespace> <context> [wait_timeout]
+wait_namespace() {
+  local namespace=$1
+  local context=$2
+  local wait_timeout=${3:-300s}
+
+  log_notice "Waiting namespace \"$namespace\"..."
+  if ! kubectl wait --context="$context" --for=create --for=jsonpath='{.status.phase}'=Active \
+      "namespace/$namespace" --timeout="$wait_timeout" >/dev/null; then
+    log_error "Namespace \"$namespace\" doesn't exist after $wait_timeout"
+    exit 1
+  fi
 }
 
 ###
