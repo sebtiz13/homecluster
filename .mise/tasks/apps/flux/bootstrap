@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+#MISE description="Bootstrap flux application (setup flux and CA)"
+#MISE secrets=["DOMAIN_NAME"]
+#MISE depends=["init"]
+#USAGE arg "<host>" help="Specific machine" {
+#USAGE   choices "salamandre" "baku"
+#USAGE }
+
+set -euo pipefail
+
+# shellcheck source=.mise/tasks/_lib.sh
+source "$MISE_PROJECT_ROOT/.mise/tasks/_lib.sh"
+
+check_kubeconfig
+
+# Variables
+APP_NAMESPACE="flux-system"
+CLUSTER_SECRET_NAME=cluster-secrets
+ALERT_SECRET_NAME=discord-webhook
+
+BASE_MANIFESTS_FOLDER="$MISE_PROJECT_ROOT/kubernetes/base/"
+FLUX_MANIFEST="$BASE_MANIFESTS_FOLDER/common/flux-system/gotk-components.yaml"
+
+GIT_BRANCH=$(git rev-parse --abbrev-ref HEAD) || echo "main"
+OIDC_ISSUER_HOST=$(jaq -r '.host' <<< "$(get_application zitadel "${DOMAIN_NAME?}")")
+SALAMANDRE_DOMAIN_NAME="salamandre.${DOMAIN_NAME?}"
+BAKU_DOMAIN_NAME="baku.${DOMAIN_NAME?}"
+
+CA_SECRET_NAME=vm-ca-tls
+CERT_MANAGER_NAMESPACE=cert-manager
+CA_CERT="${OUT_DIR?}/vms/rootCA.pem"
+CA_KEY="${OUT_DIR?}/vms/rootCA-key.pem"
+# End variables
+
+HOST=${usage_host:-}
+
+declare -rxg GIT_REPO_URL GIT_BRANCH
+
+###
+
+###
+# Deploy Flux
+###
+log_info "Deploying flux components..."
+
+# Deploy core components
+if ! kubectl --context="$HOST" get gitrepositories.source.toolkit.fluxcd.io \
+  -n "$APP_NAMESPACE" "$APP_NAMESPACE" &>/dev/null; then
+    kubectl --context="$HOST" apply --server-side -f "$FLUX_MANIFEST"
+else
+  declare -g FLUX_DEPLOYED=true
+  log_notice "Flux is already deployed. Skip manual deployment."
+fi
+
+# Cluster secret
+log_info "Creating flux secrets..."
+variables=(
+  --from-literal=GIT_REPO_URL="${GIT_REPO_URL?}"
+  --from-literal=GIT_BRANCH="$GIT_BRANCH"
+  --from-literal=DOMAIN_NAME="${DOMAIN_NAME?}"
+  --from-literal=OIDC_ISSUER_HOST="$OIDC_ISSUER_HOST"
+  --from-literal=ALERTS_DISCORD_WEBHOOK_URL="$(fnox_get DISCORD_WEBHOOK_ALERTS)"
+  --from-literal=WATCHDOG_DISCORD_WEBHOOK_URL="$(fnox_get DISCORD_WEBHOOK_WATCHDOG)"
+)
+if [ "$HOST" == "salamandre" ]; then
+  # TODO: Rename this to better name
+  variables+=(
+    --from-literal=ROOT_DOMAIN_NAME="$SALAMANDRE_DOMAIN_NAME"
+    --from-literal=BAKU_ROOT_DOMAIN_NAME="$BAKU_DOMAIN_NAME"
+  )
+fi
+kubectl create secret generic --context="$HOST" -n "$APP_NAMESPACE" \
+    "$CLUSTER_SECRET_NAME" "${variables[@]}" \
+    --dry-run=client -o yaml | kubectl apply --server-side -f -
+
+# Alert credentials
+kubectl create secret generic --context="$HOST" -n "$APP_NAMESPACE" \
+    "$ALERT_SECRET_NAME" --from-literal=address="$(fnox_get DISCORD_WEBHOOK_ALERTS)" \
+    --dry-run=client -o yaml | kubectl apply --server-side -f -
+
+# Deploy applications (full base folder)
+if [ "${FLUX_DEPLOYED:-false}" != "true" ]; then
+  log_info "Deploying applications..."
+  kubectl kustomize "$BASE_MANIFESTS_FOLDER/$HOST/$APP_ENV" \
+      | envsubst '$GIT_REPO_URL $GIT_BRANCH' \
+      | kubectl --context="$HOST" apply --server-side -f -
+else
+  log_notice "Flux applications is already deployed. Skip manual deployment."
+fi
+
+###
+# Deploy CA (dev)
+###
+if [ "$APP_ENV" == "dev" ]; then
+  log_info "Deploying CA..."
+
+  namespace=default
+  if [ "$HOST" == "salamandre" ]; then
+    namespace="$CERT_MANAGER_NAMESPACE"
+    # Wait until Cert-Manager namespace is ready
+    wait_namespace "$namespace" "$HOST"
+  fi
+
+  kubectl create secret tls -n "$namespace" "$CA_SECRET_NAME" \
+      --cert="$CA_CERT" --key="$CA_KEY" \
+      --dry-run=client -o yaml | kubectl apply --server-side -f -
+fi

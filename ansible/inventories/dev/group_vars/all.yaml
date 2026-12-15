@@ -15,7 +15,3 @@ zfs_pool:
   disks:
     - /dev/vdb
     - /dev/vdc
-
-ca:
-  cert: "{{ out_dir }}/vms/rootCA.pem"
-  key: "{{ out_dir }}/vms/rootCA-key.pem"
