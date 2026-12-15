@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #MISE hide=true
-ERROR_PREFIX="\033[0;31mERROR\033[0m"
+APPLICATIONS_FILE="$MISE_PROJECT_ROOT/.mise/assets/applications.yaml"
 
 # Validate DOMAIN_NAME
 # Usage: validate_args <environment> [domain]
@@ -13,13 +13,13 @@ validate_args() {
   fi
 
   if [[ "$env" == "production" && -z "$domain" ]]; then
-    echo -e "${ERROR_PREFIX} <domain> is required in production environment" >&2
+    log_error "<domain> is required in production environment"
     exit 1
   fi
 
   local regex='^([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$'
   if [[ ! "$domain" =~ $regex ]]; then
-    echo -e "${ERROR_PREFIX} <domain> ($domain) is not an valid domain name" >&2
+    log_error "<domain> ($domain) is not a valid domain name"
     exit 1
   fi
 }
@@ -70,7 +70,131 @@ run_ansible() {
 # Usage: check_command <command>
 check_command() {
   if ! command -v "$1" &> /dev/null; then
-    echo "You should install $1 to generate credentials"
+    echo "You should install $1 (see docs/references/mise.md)"
     exit 1
   fi
+}
+
+# Check if array contains an element
+# Usage: contains_element <element> <array>
+contains_element() {
+  local target="$1"
+  shift
+  local element
+  for element in "$@"; do
+    [[ "$element" == "$target" ]] && return 0
+  done
+  return 1
+}
+
+# Retrieve the full JSON configuration of an application
+# Usage: get_application <application> <domain_name>
+# Add `name` field, builds the `host` field (<subdomain>.<domain_name>)
+get_application() {
+  if [[ $# -ne 2 || -z ${1:-} || -z ${2:-} ]]; then
+      printf 'Usage : get_application <application> <domain_name>\n' >&2
+      return 2
+  fi
+
+  local application domain_name
+  application="$1"
+  domain_name="$2"
+
+  if ! jaq -e --arg app "$application" \
+    '.applications[$app] != null' "$APPLICATIONS_FILE" >/dev/null; then
+    log_error "Application '$application' not found in $APPLICATIONS_FILE"
+    return 1
+  fi
+
+  jaq -e --arg app "$application" --arg domain "$domain_name" '
+    .applications[$app]
+    | .name = $app
+    | (if (.subdomain // "") != "" then .subdomain + "." + $domain else $domain end) as $host
+    | .host = $host
+  ' "$APPLICATIONS_FILE"
+}
+
+# Retrieve application host (<subdomain>.<domain_name>)
+# Usage: get_application_host <application> <domain_name>
+get_application_host() {
+  if [[ $# -ne 2 || -z ${1:-} || -z ${2:-} ]]; then
+      printf 'Usage : get_application_host <application> <domain_name>\n' >&2
+      return 2
+  fi
+
+  local application domain_name
+  application="$1"
+  domain_name="$2"
+
+  if ! jaq -e --arg app "$application" \
+    '.applications[$app] != null' "$APPLICATIONS_FILE" >/dev/null; then
+    log_error "Application '$application' not found in $APPLICATIONS_FILE"
+    return 1
+  fi
+
+  jaq -r --arg app "$application" --arg domain "$domain_name" '
+      .applications[$app]
+      | if (.subdomain // "") != "" then .subdomain + "." + $domain else $domain end
+    ' "$APPLICATIONS_FILE"
+}
+
+###
+# Log methods
+###
+
+log_info() {
+    printf '[INFO] %s\n' "$*" >&2
+}
+log_notice() {
+    printf '\033[0;90m%s\033[0m\n' "$*" >&2
+}
+log_warn() {
+    printf '\033[0;33m[WARN] %s\033[0m\n' "$*" >&2
+}
+log_error() {
+    printf '\033[0;31m[ERROR] %s\033[0m\n' "$*" >&2
+}
+
+###
+# Kubernetes
+###
+
+# Check if $KUBECONFIG file exist
+check_kubeconfig() {
+  if [ ! -f "$KUBECONFIG" ]; then
+    log_error "Kubeconfig for your environment doesn't exist. Please run \"mise run node:setup\" first."
+    exit 1
+  fi
+}
+
+# Ping an cluster
+# Usage: ping_cluster <cluster>
+ping_cluster() {
+  kubectl cluster-info --request-timeout=10s --context="$1" >/dev/null 2>&1
+}
+
+# Waiting namespace to be available
+# Usage: wait_namespace <namespace> <context> [wait_timeout]
+wait_namespace() {
+  local namespace=$1
+  local context=$2
+  local wait_timeout=${3:-300s}
+
+  log_notice "Waiting namespace \"$namespace\"..."
+  if ! kubectl wait --context="$context" --for=create --for=jsonpath='{.status.phase}'=Active \
+      "namespace/$namespace" --timeout="$wait_timeout" >/dev/null; then
+    log_error "Namespace \"$namespace\" doesn't exist after $wait_timeout"
+    exit 1
+  fi
+}
+
+###
+# Fnox
+###
+
+fnox_set() {
+  fnox set -c fnox.local.toml -P "$APP_ENV" "$@"
+}
+fnox_get() {
+  fnox get -c fnox.local.toml -P "$APP_ENV" "$@"
 }

@@ -1,0 +1,211 @@
+#!/usr/bin/env bash
+#MISE description="Bootstrap OpenBao (initialize it and configure required engines/auth)"
+#MISE secrets=["DOMAIN_NAME"]
+
+set -euo pipefail
+
+# shellcheck source=.mise/tasks/_lib.sh
+source "$MISE_PROJECT_ROOT/.mise/tasks/_lib.sh"
+# shellcheck source=.mise/tasks/_openbao.sh
+source "$MISE_PROJECT_ROOT/.mise/tasks/_openbao.sh"
+
+check_command bao
+check_command kubectl
+check_command jaq
+check_command openssl
+check_kubeconfig
+
+# Variables
+APP_INFO=$(get_application openbao "${DOMAIN_NAME?}")
+APP_NAMESPACE=$(jaq -r .namespace <<< "$APP_INFO")
+APP_SEAL_SECRET=$(jaq -r .name <<< "$APP_INFO")
+BAO_ADDR=https://$(jaq -r .host <<< "$APP_INFO")
+
+# External Secret
+ESO_NAMESPACE=external-secrets
+ESO_ROLE_NAME=$ESO_NAMESPACE
+ESO_POLICY="$MISE_PROJECT_ROOT/.mise/assets/openbao/policies/eso.hcl"
+
+# Backup
+BACKUP_ENDPOINT=https://$(get_application_host seaweedfs "${DOMAIN_NAME?}")
+BACKUP_ACCESS_KEY=salamandre-backup
+# End variables
+
+declare -rx BAO_ADDR
+
+###
+
+wait_for_openbao() {
+    local max_retries=${1:-60}
+    local interval=${2:-10}
+    local attempt status_json rc
+
+    for ((attempt = 1; attempt <= max_retries; attempt++)); do
+        rc=0
+        status_json=$(bao status -format=json 2>/dev/null) || rc=$?
+
+        if [[ $rc -eq 0 || $rc -eq 2 ]]; then
+            printf '%s\n' "$status_json"
+            return 0
+        fi
+
+        log_notice "Waiting for OpenBao... ($attempt/$max_retries)"
+        sleep "$interval"
+    done
+
+    log_error "Could not access OpenBao ($BAO_ADDR)."
+    return 1
+}
+
+###
+# Create seal key if is not exist
+###
+wait_namespace "$APP_NAMESPACE" salamandre
+
+# Generate and store an seal key (For Static seal)
+log_info "Generate seal key..."
+if ! kubectl get secret --context=salamandre -n "$APP_NAMESPACE" "$APP_SEAL_SECRET" &>/dev/null; then
+  seal_key=$(openssl rand -hex 32)
+  kubectl create secret generic --context=salamandre -n "$APP_NAMESPACE" \
+      "$APP_SEAL_SECRET" --from-literal=OPENBAO_STATIC_SEAL_KEY="$seal_key"
+  unset seal_key
+else
+  log_notice "Seal key is already generated. Skip."
+fi
+
+
+###
+# Get health status
+# NOTE: Unseal is automatically done on server side with "static seal".
+###
+if ! status_json=$(wait_for_openbao 60 10) ; then
+  exit 1
+fi
+initialized=$(jaq -r '.initialized' <<< "$status_json")
+
+# Initialize if is not
+if [ "$initialized" == "false" ]; then
+  log_info "Initializing OpenBao..."
+  if ! init_response=$(bao operator init -format=json); then
+    log_error "Failed to initialize OpenBao"
+    exit 1
+  fi
+  root_token=$(jaq -r '.root_token' <<< "$init_response")
+  recovery_keys=$(jaq -c '.recovery_keys_b64 // .unseal_keys_b64' <<< "$init_response")
+  fnox_set OPENBAO_TOKEN "$root_token"
+  fnox_set OPENBAO_RECOVERY_KEYS "$recovery_keys"
+
+  unset init_response root_token recovery_keys
+else
+  log_notice "OpenBao is already initialized. Skip."
+fi
+
+# Login
+BAO_TOKEN=$(fnox_get OPENBAO_TOKEN) || {
+  log_error "OPENBAO_TOKEN not found in fnox"
+  exit 1
+}
+declare -rx BAO_TOKEN
+
+
+###
+# Ensure secret engines (mounts)
+###
+secrets_list=$(bao secrets list -format=json)
+
+log_info "Setup secret engines..."
+ensure_bao_secret_engine "$secrets_list" "salamandre"
+ensure_bao_secret_engine "$secrets_list" "baku"
+
+
+###
+# Ensure auth methods
+###
+auth_list=$(bao auth list -format=json)
+
+log_info "Setup salamandre ExternalSecret access..."
+auth_mounts=(kubernetes)
+if create_bao_auth_method "$auth_list" "${auth_mounts[0]}" "kubernetes"; then
+  bao write auth/kubernetes/config kubernetes_host=https://kubernetes.default.svc:443
+  # "kubernetes_ca_cert" and "token_reviewer_jwt" is fallback to right value (see https://openbao.org/api-docs/auth/kubernetes/#caveats)
+fi
+
+if ping_cluster "baku"; then
+  log_info "Setup baku ExternalSecret access..."
+  auth_mounts+=(kubernetes-baku)
+  if create_bao_auth_method "$auth_list" "${auth_mounts[1]}" "kubernetes"; then
+    kubernetes_host=$(kubectl config view --context=baku --minify -o jsonpath='{.clusters[0].cluster.server}')
+
+    # Retrieve OpenBao auth credentials
+    baku_auth_secret=$(kubectl get secret --context=baku -n "$ESO_NAMESPACE" openbao-auth-secret -o=json)
+    baku_ca_cert=$(jaq -r '.data["ca.crt"]' <<< "$baku_auth_secret" | base64 -d)
+    baku_jwt=$(jaq -r '.data.token' <<< "$baku_auth_secret" | base64 -d)
+
+    # Apply config on salamandre
+    bao write "auth/${auth_mounts[1]}/config" \
+        kubernetes_host="$kubernetes_host" \
+        kubernetes_ca_cert="$baku_ca_cert" \
+        token_reviewer_jwt="$baku_jwt"
+
+    unset kubernetes_host baku_auth_secret baku_ca_cert baku_jwt
+  fi
+else
+  log_warn "Baku cluster is not accessible."
+fi
+
+
+###
+# Configure ExternalSecret policies
+###
+log_info "Setup ExternalSecret policies..."
+bao policy write "$ESO_ROLE_NAME" "$ESO_POLICY"
+
+for mount in "${auth_mounts[@]}"; do
+  bao write "auth/$mount/role/$ESO_ROLE_NAME" \
+      bound_service_account_names="openbao-auth" \
+      bound_service_account_namespaces="$ESO_NAMESPACE" \
+      token_policies="$ESO_ROLE_NAME" \
+      ttl=1h
+done
+
+
+###
+# Fill secrets
+###
+log_info "Fill secrets..."
+
+# SMTP
+log_notice "Create salamandre/smtp"
+bao kv put -mount=salamandre smtp \
+    host="$(fnox_get SMTP_HOST)" \
+    port="$(fnox_get SMTP_PORT)" \
+    username="$(fnox_get SMTP_USERNAME)" \
+    password="$(fnox_get SMTP_PASSWORD)" >/dev/null
+
+# OVH API credentials
+if [ "$APP_ENV" == "prod" ]; then
+  log_notice "Create salamandre/ovh"
+  bao kv put -mount=salamandre ovh \
+      applicationKey="$(fnox_get OVH_APPLICATION_KEY)" \
+      applicationSecret="$(fnox_get OVH_APPLICATION_SECRET)" \
+      consumerKey="$(fnox_get OVH_CONSUMER_KEY)" >/dev/null
+fi
+
+# Super user DB
+log_notice "Create salamandre/db-super-user"
+bao kv put -mount=salamandre db-super-user \
+    username="$(fnox_get POSTGRES_SUPER_USERNAME)" \
+    password="$(fnox_get POSTGRES_SUPER_PASSWORD)" >/dev/null # TODO: need to be gen
+
+# Backup S3
+if ! bao kv get -mount=salamandre backup/s3 >/dev/null; then
+  log_notice "Create salamandre/backup/s3"
+  bao kv put -mount=salamandre backup/s3 \
+      endpoint="$BACKUP_ENDPOINT" \
+      accessKey="$BACKUP_ACCESS_KEY" \
+      secretKey="$(pwgen -cn 40 1)" >/dev/null # TODO: need to be gen
+else
+  log_notice "Secret \"salamandre/backup/s3\" already exist. Skip."
+fi
+
+mise run credentials:sync database # In case of is relaunch
