@@ -1,8 +1,8 @@
 #cloud-config
 # yaml-language-server: $schema=https://raw.githubusercontent.com/canonical/cloud-init/main/cloudinit/config/schemas/versions.schema.cloud-config.json
 # See examples: https://github.com/canonical/cloud-init/tree/main/doc/examples
-hostname: "{{ vm_name }}"
-timezone: "{{ timezone }}"
+hostname: "$VM_NAME"
+timezone: "$TZ"
 locale: "en_US.UTF-8"
 
 # disable ssh access as root.
@@ -15,10 +15,10 @@ no_ssh_fingerprints: true
 
 # users[0] (the first user in users) overrides the user directive.
 users:
-  - name: "{{ ssh_user }}"
-    plain_text_passwd: "{{ ssh_user }}"
+  - name: ansible
+    plain_text_passwd: ansible
     ssh_authorized_keys:
-      - "{{ ssh_key }}"
+      - "$SSH_KEY"
     lock_passwd: false
     sudo: ALL=(ALL) NOPASSWD:ALL
     shell: /bin/bash

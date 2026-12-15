@@ -23,6 +23,7 @@ python.uv_venv_auto = "create|source"
 _.python.venv = { path = "ansible/.venv", create = true }
 APP_ENV = "dev"
 FNOX_PROFILE = "dev"
+TZ = "Europe/Paris"
 ANSIBLE_DIR = "./ansible"
 OUT_DIR = "./out"
 

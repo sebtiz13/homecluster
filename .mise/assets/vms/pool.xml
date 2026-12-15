@@ -1,7 +1,7 @@
 <pool type="dir">
-  <name>{{ vms.pool.name }}</name>
+  <name>sebtiz13</name>
   <target>
-    <path>{{ vms.pool.dir | realpath }}</path>
+    <path>/var/lib/libvirt/images/sebtiz13</path>
     <permissions>
       <mode>0711</mode>
     </permissions>

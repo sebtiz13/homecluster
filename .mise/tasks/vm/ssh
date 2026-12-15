@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+#MISE description="Access to machine shell"
+#MISE interactive=true
+#USAGE arg "<host>" help="Wanted host" {
+#USAGE   choices "salamandre" "baku"
+#USAGE }
+
+set -euo pipefail
+
+# shellcheck source=.mise/tasks/_lib.sh
+source "$MISE_PROJECT_ROOT/.mise/tasks/_lib.sh"
+
+# Variables
+CONFIG="$MISE_PROJECT_ROOT/.mise/assets/vms/_machines.yaml"
+NAME=${usage_host:-}
+IP=$(jaq -r --arg name "$NAME" '.machines[] | select(.name == $name) | .ip | split("/")[0]' "$CONFIG")
+# End variables
+
+unset CONFIG
+declare -rg NAME IP
+
+###
+
+state="$(virsh domstate "$NAME" 2>/dev/null || echo "not-found" | tr -d '\r' | xargs)"
+if [ "$state" == "running" ]; then
+  ssh "ansible@$IP"
+else
+  log_warn "VM \"$NAME\" is not running, use \"mise run vm:start\" first"
+  exit 1
+fi
