@@ -75,6 +75,18 @@ check_command() {
   fi
 }
 
+# Check if array contains an element
+# Usage: contains_element <element> <array>
+contains_element() {
+  local target="$1"
+  shift
+  local element
+  for element in "$@"; do
+    [[ "$element" == "$target" ]] && return 0
+  done
+  return 1
+}
+
 # Retrieve the full JSON configuration of an application
 # Usage: get_application <application> <domain_name>
 # Add `name` field, builds the `host` field (<subdomain>.<domain_name>)
