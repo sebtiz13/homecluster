@@ -7,11 +7,16 @@ metadata:
     app.kubernetes.io/instance: forgejo
     app.kubernetes.io/component: runner
 data:
+  # Based on https://code.forgejo.org/forgejo/runner/src/branch/main/internal/pkg/config/config.example.yaml
   config.yaml: |-
     # Example configuration file, it's safe to copy this as the default config file without any modification.
     log:
-      # The level of logging, can be trace, debug, info, warn, error, fatal
+      # What is displayed in the output of the runner process but not sent
+      # to the Forgejo instance.
       level: info
+      # What is sent to the Forgejo instance and therefore
+      # visible in the web UI for a given job.
+      job_level: info
 
     runner:
       # Where to store the registration result.
@@ -19,7 +24,11 @@ data:
       # Execute how many tasks concurrently at the same time.
       capacity: 1
       # Extra environment variables to run jobs.
-      envs: {}
+      envs:
+        DOCKER_HOST: tcp://docker:2376
+        DOCKER_TLS_CERTDIR: /certs
+        DOCKER_TLS_VERIFY: "1"
+        DOCKER_CERT_PATH: /certs/client
       # Extra environment variables to run jobs from a file.
       # It will be ignored if it's empty or the file doesn't exist.
       env_file: .env
@@ -36,7 +45,7 @@ data:
       # Whether skip verifying the TLS certificate of the instance.
       insecure: false
       # The timeout for fetching the job from the Forgejo instance.
-      fetch_timeout: 5s
+      fetch_timeout: 30s
       # The interval for fetching the job from the Forgejo instance.
       fetch_interval: 2s
       # The interval for reporting the job status and logs to the Forgejo instance.
@@ -78,12 +87,7 @@ data:
       # Whether to use privileged mode or not when launching task containers (privileged mode is required for Docker-in-Docker).
       privileged: false
       # Additional options to be used when the container is started (e.g., --add-host=my.forgejo.url:host-gateway).
-      options: |
-        --add-host=docker:host-gateway -v /certs:/certs
-        -e "DOCKER_HOST=tcp://docker:2376/"
-        -e "DOCKER_TLS_CERTDIR=/certs"
-        -e "DOCKER_TLS_VERIFY=1"
-        -e "DOCKER_CERT_PATH=/certs/server"
+      options: --add-host=docker:host-gateway -v /certs:/certs
       # The parent directory of a job's working directory.
       # If it's empty, /workspace will be used.
       workdir_parent:
@@ -102,7 +106,7 @@ data:
       # If "-" or "", an available docker host will automatically be found.
       # If "automount", an available docker host will automatically be found and mounted in the job container (e.g. /var/run/docker.sock).
       # Otherwise the specified docker host will be used and an error will be returned if it doesn't work.
-      docker_host: "-"
+      docker_host: "tcp://localhost:2376"
       # Pull docker image(s) even if already present
       force_pull: false
       # Rebuild local docker image(s) even if already present
