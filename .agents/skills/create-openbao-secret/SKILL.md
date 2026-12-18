@@ -19,7 +19,7 @@ Clarify or confirm the following details before editing files:
    (`ansible/tasks/b_apps/secrets.yaml`).
 2. **Application & Tag**: `<app>` (kebab-case, used as Ansible `tags: <app>`).
 3. **OpenBao Path(s)**:
-   - OpenBao KV v2 API path in Ansible: `<cluster>/data/<app>/<subpath>` (e.g. `salamandre/data/litellm/database`).
+   - OpenBao KV v2 API path in Ansible: `<cluster>/data/<app>/<subpath>` (e.g. `salamandre/data/nextcloud/auth`).
    - Corresponding Kubernetes `ExternalSecret` `key`: `<cluster>/<app>/<subpath>` (without `/data/`).
 4. **Keys & Generation Strategy**:
    - **Generated & persisted locally** (preferred for DB passwords, master keys, admin passwords): add to `.mise/tasks/credentials/generate` under `admin_passwords.yaml` (loaded as `admin_passwords` in Ansible) or as a dedicated file in `$CREDS_FOLDER`.
@@ -33,6 +33,7 @@ If the cluster, OpenBao path, secret keys, or generation strategy is unclear,
 ## 2. Ask for Confirmation
 
 Before modifying any files, present a concise summary and **ask the user for confirmation**:
+
 - Cluster (`salamandre` or `baku`)
 - Secret path(s) in OpenBao (`<cluster>/data/<app>/...`) and keys
 - Generation entries to add in `.mise/tasks/credentials/generate`
@@ -46,7 +47,7 @@ Edit [generate](../../../.mise/tasks/credentials/generate):
   ```bash
   insert_value "$FILE" .<cluster>.<app>.<key> "$(pwgen -cn 32 1)"
   ```
-  - Use `pwgen -cn 32 1` when the value must be URL-safe (e.g. database passwords interpolated into connection strings) or prefixed (e.g. `"sk-$(pwgen -cn 32 1)"`).
+  - Use `pwgen -cn 32 1` when the value must be URL-safe or prefixed (e.g. `"sk-$(pwgen -cn 32 1)"`).
   - Use `$(randpw 16)` or `$(randpw 32)` for general admin passwords.
 - For standalone token/key files in `$CREDS_FOLDER`:
   ```bash
@@ -63,6 +64,7 @@ Edit `ansible/tasks/s_apps/secrets.yaml` (for `salamandre`) or
 `ansible/tasks/b_apps/secrets.yaml` (for `baku`) using the `openbao_secret` role:
 
 ### Single secret
+
 ```yaml
 - name: OpenBao | Fill <app> application secrets # noqa: var-naming[no-role-prefix]
   ansible.builtin.include_role:
@@ -75,6 +77,7 @@ Edit `ansible/tasks/s_apps/secrets.yaml` (for `salamandre`) or
 ```
 
 ### Multiple secrets (loop)
+
 ```yaml
 - name: OpenBao | Fill <app> application secrets # noqa: var-naming[no-role-prefix]
   ansible.builtin.include_role:
@@ -86,10 +89,6 @@ Edit `ansible/tasks/s_apps/secrets.yaml` (for `salamandre`) or
   loop_control:
     label: "{{ item.item }}"
   loop:
-    - item: database
-      data:
-        username: <app>
-        password: "{{ admin_passwords.<cluster>.<app>.database }}"
     - item: app
       data:
         master_key: "{{ admin_passwords.<cluster>.<app>.master_key }}"
