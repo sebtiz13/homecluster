@@ -15,7 +15,7 @@ spec:
 
   enableSuperuserAccess: true
   superuserSecret:
-    name: cnpg-user-credentials
+    name: super-user-credentials
 
   postgresql:
     parameters:

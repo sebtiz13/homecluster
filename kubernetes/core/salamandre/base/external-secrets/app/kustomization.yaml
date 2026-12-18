@@ -4,4 +4,5 @@ kind: Kustomization
 resources:
   - ../../../../common/base/external-secrets/app
   - secret-store.yaml
+  - generator.yaml
   - rbac.yaml
