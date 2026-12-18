@@ -6,13 +6,6 @@
     path: salamandre/data/zitadel/masterkey
     data:
       value: "{{ lookup('ansible.builtin.file', credentials_folder + '/zitadel_masterkey') }}"
-- name: Create database access # noqa: var-naming[no-role-prefix]
-  ansible.builtin.include_role:
-    name: database_access
-  vars:
-    secret_path: salamandre/data/zitadel/database
-    database: zitadel
-    username: zitadel
 
 - name: Zitadel | Check application
   delegate_to: localhost
