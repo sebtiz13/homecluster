@@ -1,0 +1,21 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: forgejo-role
+spec:
+  cluster:
+    name: postgres16
+  name: forgejo
+  login: true
+  passwordSecret:
+    name: forgejo-db-credentials
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: forgejo-db
+spec:
+  cluster:
+    name: postgres16
+  name: forgejo
+  owner: forgejo
