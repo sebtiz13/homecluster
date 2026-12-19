@@ -1,0 +1,21 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: vaultwarden-role
+spec:
+  cluster:
+    name: postgres16
+  name: vaultwarden
+  login: true
+  passwordSecret:
+    name: vaultwarden-db-credentials
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: vaultwarden-db
+spec:
+  cluster:
+    name: postgres16
+  name: vaultwarden
+  owner: vaultwarden

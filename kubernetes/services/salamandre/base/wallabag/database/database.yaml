@@ -1,0 +1,21 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: wallabag-role
+spec:
+  cluster:
+    name: postgres16
+  name: wallabag
+  login: true
+  passwordSecret:
+    name: wallabag-db-credentials
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: wallabag-db
+spec:
+  cluster:
+    name: postgres16
+  name: wallabag
+  owner: wallabag

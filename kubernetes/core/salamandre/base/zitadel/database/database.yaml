@@ -1,0 +1,21 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: zitadel-role
+spec:
+  cluster:
+    name: postgres16
+  name: zitadel
+  login: true
+  passwordSecret:
+    name: zitadel-db-credentials
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: zitadel-db
+spec:
+  cluster:
+    name: postgres16
+  name: zitadel
+  owner: zitadel

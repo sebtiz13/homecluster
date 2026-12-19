@@ -60,8 +60,6 @@
 
     - name: OpenBao | Fill salamandre applications secrets
       ansible.builtin.import_tasks: tasks/s_apps/secrets.yaml
-    - name: Database | Create applications access
-      ansible.builtin.import_tasks: tasks/s_apps/databases.yaml
     - name: Zitadel (OIDC) | Create applications access
       ansible.builtin.import_tasks: tasks/s_apps/oidc.yaml
     - name: External-secrets | Force sync applications secrets

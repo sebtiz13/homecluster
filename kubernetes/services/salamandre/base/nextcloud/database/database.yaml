@@ -1,0 +1,21 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: nextcloud-role
+spec:
+  cluster:
+    name: postgres16
+  name: nextcloud
+  login: true
+  passwordSecret:
+    name: nextcloud-db-credentials
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: nextcloud-db
+spec:
+  cluster:
+    name: postgres16
+  name: nextcloud
+  owner: nextcloud
