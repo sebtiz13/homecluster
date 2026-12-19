@@ -6,4 +6,5 @@ resources:
   - helm-repository.yaml
   - helm-release.yaml
   - dnsendpoint.yaml
+  - secret-init.yaml
   - secrets.yaml

@@ -7,6 +7,7 @@ resources:
   - pvc.yaml
   - helm-repository.yaml
   - helm-release.yaml
+  - secret-init.yaml
   - secrets.yaml
   - traefik-middlewares/headers.yaml
   - traefik-middlewares/redirects.yaml
