@@ -4,8 +4,9 @@ kind: Kustomization
 namespace: monitoring
 resources:
   - ../../../../common/base/monitoring/vm-stack
-  - secret.yaml
   - middleware.yaml
+  - secret.yaml
+  - secret-init.yaml
   - rules/
 patches:
   - path: helm-release-patch.yaml

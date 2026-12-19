@@ -5,4 +5,4 @@ namespace: external-secrets
 resources:
   - helm-repository.yaml
   - helm-release.yaml
-  - generator.yaml
+  - generators.yaml

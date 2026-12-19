@@ -5,4 +5,5 @@ namespace: ai
 resources:
   - helm-repository.yaml
   - helm-release.yaml
-  - secret.yaml
+  - secret-init.yaml
+  - secrets.yaml

@@ -19,6 +19,22 @@
   register: forgejo_pod
   failed_when: (forgejo_pod.resources | length) == 0
 
+- name: Wait for External Secrets Operator to generate the Forgejo runner token
+  delegate_to: localhost
+  kubernetes.core.k8s_info:
+    kubeconfig: "{{ local_kubeconfig }}"
+    context: salamandre
+    kind: Secret
+    namespace: "{{ apps_forgejo.namespace }}"
+    name: "forgejo-runner-token"
+  register: forgejo_runner_token_check
+  until:
+    - forgejo_runner_token_check.resources | length > 0
+    - forgejo_runner_token_check.resources[0].data is defined
+    - "'token' in forgejo_runner_token_check.resources[0].data"
+  retries: 30
+  delay: 5
+
 - name: Forgejo | Register runner
   kubernetes.core.k8s_exec:
     kubeconfig: "{{ local_kubeconfig }}"
@@ -28,4 +44,4 @@
     command: >-
       forgejo forgejo-cli actions register
       --name 'default'
-      --secret '{{ lookup('ansible.builtin.file', credentials_folder + '/forgejo_runner_token') }}'
+      --secret '{{ forgejo_runner_token_check.resources[0].data.token | b64decode }}'
