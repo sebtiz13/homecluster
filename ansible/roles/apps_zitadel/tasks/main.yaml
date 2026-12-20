@@ -1,12 +1,3 @@
-- name: Store masterkey # noqa: var-naming[no-role-prefix]
-  ansible.builtin.include_role:
-    name: openbao_secret
-  vars:
-    updatable: false
-    path: salamandre/data/zitadel/masterkey
-    data:
-      value: "{{ lookup('ansible.builtin.file', credentials_folder + '/zitadel_masterkey') }}"
-
 - name: Zitadel | Check application
   delegate_to: localhost
   kubernetes.core.k8s_info:
@@ -35,7 +26,6 @@
   register: zitadel_resync
   loop:
     - zitadel-credentials
-    - zitadel-masterkey
 
 - name: Zitadel | Force restart application # noqa: no-handler
   when: zitadel_resync is changed and (server.resources | length) > 0

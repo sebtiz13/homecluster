@@ -1,0 +1,49 @@
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: ClusterGenerator
+metadata:
+  name: app-admin-password
+spec:
+  kind: Password
+  generator:
+    passwordSpec:
+      length: 30 # Set to 30 instead of 32 cause prefix/suffix is not counted on total length and we want 32 char long password.
+      digits: 4
+      symbols: 2
+      symbolCharacters: "-_$!#%*+"
+      allowRepeat: true
+      noUpper: false
+      # Force at least 1 upper and 1 lower (since is not possible to force it in random).
+      prefix: "a"
+      suffix: "S"
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: ClusterGenerator
+metadata:
+  name: 32c-hex-token
+spec:
+  kind: Password
+  generator:
+    passwordSpec:
+      length: 16 # In hex size is doubled (like openssl)
+      encoding: hex
+      allowRepeat: true
+      noUpper: false
+      secretKeys:
+        - token1
+        - token2
+        - token3
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: ClusterGenerator
+metadata:
+  name: 40c-hex-token
+spec:
+  kind: Password
+  generator:
+    passwordSpec:
+      length: 20 # In hex size is doubled (like openssl)
+      encoding: hex
+      allowRepeat: true
+      noUpper: false
+      secretKeys:
+        - token

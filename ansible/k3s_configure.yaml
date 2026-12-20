@@ -65,10 +65,6 @@
     - name: External-secrets | Force sync applications secrets
       ansible.builtin.import_tasks: tasks/s_apps/secrets_sync.yaml
 
-    - name: OpenBao | Fill baku applications secrets
-      when: "(ansible_limit is not defined) or ('baku' in ansible_limit)"
-      ansible.builtin.import_tasks: tasks/b_apps/secrets.yaml
-
     - name: Register forgejo runner
       tags: forgejo
       delegate_to: localhost

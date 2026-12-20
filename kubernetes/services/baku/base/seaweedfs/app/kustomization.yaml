@@ -5,4 +5,5 @@ namespace: seaweedfs
 resources:
   - helm-repository.yaml
   - helm-release.yaml
+  - secret-init.yaml
   - secrets.yaml

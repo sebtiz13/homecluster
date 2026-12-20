@@ -6,6 +6,7 @@ resources:
   - helm-repository.yaml
   - helm-release.yaml
   - datasource.yaml
+  - secret-init.yaml
   - secrets.yaml
 configMapGenerator:
   - name: grafana-dashboards-default

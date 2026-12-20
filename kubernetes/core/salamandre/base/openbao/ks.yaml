@@ -9,6 +9,8 @@ spec:
   interval: 10m0s
   prune: true
   wait: true
+  dependsOn:
+    - name: external-secrets
   path: ./kubernetes/core/salamandre/base/openbao/app
   sourceRef:
     kind: GitRepository
