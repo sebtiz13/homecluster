@@ -38,7 +38,7 @@ spec:
 
           seal "static" {
             current_key_id = "salamandre-1"
-            current_key = "env://OPENBAO_STATIC_SEAL_KEY"
+            current_key = "file:///openbao/seal/seal.key"
           }
 
       dataStorage:
@@ -47,10 +47,17 @@ spec:
         labels:
           backup.local/enabled: "true"
 
-      extraSecretEnvironmentVars:
-        - envName: OPENBAO_STATIC_SEAL_KEY
-          secretName: openbao
-          secretKey: OPENBAO_STATIC_SEAL_KEY
+      volumes:
+        - name: static-seal-key
+          secret:
+            secretName: openbao
+            items:
+              - key: OPENBAO_STATIC_SEAL_KEY
+                path: seal.key
+      volumeMounts:
+        - name: static-seal-key
+          mountPath: /openbao/seal
+          readOnly: true
 
       ingress:
         enabled: true
