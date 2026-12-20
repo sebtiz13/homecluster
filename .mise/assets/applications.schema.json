@@ -21,7 +21,6 @@
       "type": "object",
       "description": "Application configuration",
       "required": ["cluster", "namespace"],
-      "additionalProperties": false,
       "properties": {
         "cluster": {
           "type": "string",

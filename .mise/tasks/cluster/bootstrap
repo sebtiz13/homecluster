@@ -57,5 +57,7 @@ mise run "${cmd[@]}"
 ###
 if contains_element salamandre "${HOSTS[@]}"; then
   mise run apps:openbao:bootstrap
+  mise run apps:zitadel:bootstrap
+
   mise run apps:vaultwarden:bootstrap
 fi

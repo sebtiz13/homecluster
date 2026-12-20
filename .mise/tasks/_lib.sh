@@ -87,6 +87,23 @@ contains_element() {
   return 1
 }
 
+# Generate an password like "pwgen -cnysB -r "'\"\`{}\\|""
+# Usage: gen_password [length]
+gen_password() {
+  local length=${1:-16}
+
+  local pwd=""
+  local charset='A-HJ-NP-Za-km-z2-9!#$%&()*+,-./:;<=>?@[]^_~'
+  while true; do
+    pwd=$(LC_ALL=C tr -dc "$charset" < /dev/urandom | head -c "$length")
+    # Ensure : 1 upper, 1 lower, 1 digit, 1 symbol
+    if [[ "$pwd" =~ [A-Z] && "$pwd" =~ [a-z] && "$pwd" =~ [0-9] && "$pwd" =~ [^A-Za-z0-9] ]]; then
+      printf '%s' "$pwd"
+      return 0
+    fi
+  done
+}
+
 
 ###
 # Log methods
