@@ -36,6 +36,11 @@ declare -rg NETWORK_DEFINITION NETWORK_NAME POOL_DEFINITION POOL_NAME POOL_DIR C
 
 ###
 
+# Check if ssh key exist
+if ! fnox_get VM_SSH_KEY >/dev/null 2>&1; then
+  log_error "Could not found ssh key, please run \"mise run credentials:init\""
+fi
+
 ###
 # Start libvirt
 ###
@@ -87,22 +92,6 @@ if [ ! -f "$BASE_IMAGE" ]; then
   log_notice "Downloading $BASE_IMAGE_URL..."
   sudo curl -fL --progress-bar "$BASE_IMAGE_URL" -o "$BASE_IMAGE"
   sudo chmod 0660 "$BASE_IMAGE"
-fi
-
-# Reference SSH key
-# TODO: move to setup step
-if ! fnox_get VM_SSH_KEY >/dev/null 2>&1; then
-  echo "Enter the public ssh key file you want use [~/.ssh/id_ed25519.pub]:"
-  IFS= read -r key_path
-  key_path=${key_path:-~/.ssh/id_ed25519.pub}
-  key_path=$(realpath -s "${key_path/#\~/$HOME}") # Resolve relative path
-
-  if [ ! -f "$key_path" ]; then
-    log_error "File \"$key_path\" doesn't exist"
-    exit 1
-  else
-    fnox_set VM_SSH_KEY "$(cat "$key_path")"
-  fi
 fi
 
 ###
