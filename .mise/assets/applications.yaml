@@ -23,14 +23,59 @@ applications:
     namespace: zitadel
     subdomain: sso
     token_secret: zitadel-console-sa-pat
+  nextcloud:
+    cluster: salamandre
+    namespace: nextcloud
+    subdomain: cloud
+    oidc:
+      name: Nextcloud
+      project: public
+      redirect_uris: ["https://$HOST/apps/user_oidc/code"]
+      post_logout_redirect_uris: ["https://$HOST/"]
+  forgejo:
+    cluster: salamandre
+    namespace: forgejo
+    subdomain: git
+    oidc:
+      name: Forgejo
+      project: public
+      redirect_uris: ["https://$HOST/user/oauth2/zitadel/callback"]
+      post_logout_redirect_uris: ["https://$HOST/user/login"]
   vaultwarden:
     cluster: salamandre
     namespace: vaultwarden
     subdomain: vault
+  litellm:
+    cluster: salamandre
+    namespace: ai
+    subdomain: litellm
+    oidc:
+      name: LiteLLM
+      project: developer
+      redirect_uris: ["https://$HOST/sso/callback"]
+      post_logout_redirect_uris: ["https://$HOST/"]
+  openwebui:
+    cluster: salamandre
+    namespace: ai
+    subdomain: chat
+    oidc:
+      name: OpenWebUI
+      project: developer
+      redirect_uris: ["https://$HOST/sso/callback"]
+      post_logout_redirect_uris: ["https://$HOST/"]
 
   ##
   # Baku
   ##
+  grafana:
+    cluster: baku
+    namespace: monitoring
+    subdomain: monitor
+    oidc:
+      name: Grafana
+      project: developer
+      redirect_uris: ["https://$HOST/login/generic_oauth"]
+      post_logout_redirect_uris: ["https://$HOST/login"]
   seaweedfs:
     cluster: baku
     namespace: seaweedfs

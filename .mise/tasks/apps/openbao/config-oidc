@@ -35,9 +35,10 @@ bao_login "${DOMAIN_NAME?}"
 # Create/Retrieve Zitadel credentials
 ###
 
-mise run --skip-deps apps:zitadel:new-oidc openbao
-
-oidc_secret=$(bao kv get -format=json -mount="$APP_CLUSTER" "$APP_NAME/oidc")
+if ! oidc_secret=$(bao kv get -format=json -mount="$APP_CLUSTER" "$APP_NAME/oidc" 2>/dev/null); then
+  log_error "Could not found secret \"$APP_CLUSTER/$APP_NAME/oidc\", please run \"mise run apps:zitadel:new-oidc openbao\" first."
+  exit 1
+fi
 ZITADEL_CLIENT_ID=$(jaq -r '.data.data.clientID' <<< "$oidc_secret")
 ZITADEL_CLIENT_SECRET=$(jaq -r '.data.data.clientSecret' <<< "$oidc_secret")
 

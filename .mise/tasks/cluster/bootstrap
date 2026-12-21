@@ -15,6 +15,7 @@ source "$MISE_PROJECT_ROOT/.mise/tasks/_lib.sh"
 check_kubeconfig
 
 # Variables
+APPLICATIONS_FILE="$MISE_PROJECT_ROOT/.mise/assets/applications.yaml"
 # End variables
 
 # All hosts
@@ -60,6 +61,17 @@ if contains_element salamandre "${HOSTS[@]}"; then
   mise run apps:zitadel:bootstrap
 
   # OIDC
+  # Create oidc for all founded apps
+  cmd=()
+  i=0
+  while IFS= read -r app; do
+    [ "$i" -gt 0 ] && cmd+=(":::")
+    cmd+=(apps:zitadel:new-oidc "$app")
+    ((++i))
+  done < <(jaq -r '.applications | to_entries[] | select(.value | has("oidc")) | .key' "$APPLICATIONS_FILE")
+  mise run "${cmd[@]}" >&2
+
+  # Special config for OpenBao
   mise run apps:openbao:config-oidc
 
   # Special bootstrap for services

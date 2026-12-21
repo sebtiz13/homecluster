@@ -2,7 +2,7 @@
 #MISE description="Create new OIDC for an specific application"
 #MISE secrets=["DOMAIN_NAME"]
 #USAGE arg "<application>" help="Wanted application" {
-#USAGE   choices "openbao"
+#USAGE   choices "openbao" "nextcloud" "forgejo" "litellm" "openwebui" "grafana"
 #USAGE }
 #USAGE flag "-f --force" help="Regenerate secret"
 
