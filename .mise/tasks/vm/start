@@ -7,15 +7,22 @@
 #USAGE }
 
 set -euo pipefail
-# shellcheck disable=SC1091
-source "$(dirname "$0")/../_lib.sh"
 
+# shellcheck source=.mise/tasks/_lib.sh
+source "$MISE_PROJECT_ROOT/.mise/tasks/_lib.sh"
+
+# Variables
 NETWORK="sebtiz13"
+ALL_HOSTS=(salamandre baku)
+# End variables
+
 HOST_ARG=${usage_host:-}
-HOSTS=(salamandre baku)
+HOSTS=("${ALL_HOSTS[@]}")
 if [[ "$HOST_ARG" != "all" ]]; then
   HOSTS=("$HOST_ARG")
 fi
+
+###
 
 # Start libvirt
 echo "Ensure libvirt is running"
@@ -39,7 +46,7 @@ start_vm() {
   local vm="$1"
   local state
 
-  state="$(virsh domstate "$vm" 2>/dev/null || echo "not-found" | tr -d '\r' | xargs)"
+  state="$(get_vm_state "$vm")"
   case "$state" in
     running)
       echo "VM $vm already running"

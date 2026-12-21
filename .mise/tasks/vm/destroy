@@ -27,7 +27,6 @@ BASE_IMAGE="$POOL_DIR/$(jaq -r '.base_image.filename' "$CONFIG")"
 LIMIT=${usage_host:-all}
 
 unset NETWORK_DEFINITION POOL_DEFINITION
-declare -rg NETWORK_NAME POOL_NAME POOL_DIR CONFIG BASE_IMAGE LIMIT
 
 ###
 

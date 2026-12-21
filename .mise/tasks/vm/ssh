@@ -17,11 +17,10 @@ IP=$(jaq -r --arg name "$NAME" '.machines[] | select(.name == $name) | .ip | spl
 # End variables
 
 unset CONFIG
-declare -rg NAME IP
 
 ###
 
-state="$(virsh domstate "$NAME" 2>/dev/null || echo "not-found" | tr -d '\r' | xargs)"
+state="$(get_vm_state "$NAME")"
 if [ "$state" == "running" ]; then
   ssh "ansible@$IP"
 else
