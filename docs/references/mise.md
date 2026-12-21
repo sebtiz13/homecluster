@@ -17,8 +17,8 @@ project commands:
 - [kubectl](https://kubernetes.io/docs/reference/kubectl/)
 - [Flux](https://fluxcd.io/flux/cmd/)
 
-> **NOTE**: `openSSL`, `argon2` and `pwgen` are not managed by Mise and must be
-> installed manually (see the [prerequisites](../installation/production/prerequisites.md)).
+> **NOTE**: `argon2` are not managed by Mise and must be installed manually
+> (see the [prerequisites](../installation/production/prerequisites.md)).
 > `mise run setup` checks that they are present.
 
 ## Environment variables
@@ -48,8 +48,8 @@ create required directories):
 mise run init
 ```
 
-> `init` runs the `setup` task (checks that `pwgen`, `openssl` and `argon2` are
-> installed) and the hidden `ensure-dirs` task (creates the required `out/` directories).
+> `init` runs the `setup` task (checks that `argon2` are installed) and the
+> hidden `ensure-dirs` task (creates the required `out/` directories).
 
 ### Credentials
 

@@ -20,9 +20,7 @@ For the full list of available commands, see the [commands reference](../referen
 ### Install the following packages
 
 - [Mise](https://mise.jdx.dev/)
-- [openSSL](https://www.openssl.org/)
 - [argon2](https://github.com/P-H-C/phc-winner-argon2)
-- [pwgen](https://sourceforge.net/projects/pwgen/)
 
 #### Development exclusive
 

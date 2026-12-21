@@ -6,8 +6,6 @@ set -euo pipefail
 # shellcheck disable=SC1091
 source "$(dirname "$0")/_lib.sh"
 
-check_command pwgen
-check_command openssl
 check_command argon2
 
 cd "$ANSIBLE_DIR" || exit 1
