@@ -12,7 +12,7 @@ fnox = "1.52.0"
 age = "1.4.0"
 openbao = "2.7.3"
 jaq = "3.2.0"
-# MISSING openSSL, argon2, pwgen, so currently simply check if they are present in "mise run init"
+# MISSING argon2, so currently simply check if they are present in "mise run init"
 
 [settings]
 experimental = true                   # Required for fnox usage

@@ -10,9 +10,6 @@ source "$MISE_PROJECT_ROOT/.mise/tasks/_lib.sh"
 # shellcheck source=.mise/tasks/_openbao.sh
 source "$MISE_PROJECT_ROOT/.mise/tasks/_openbao.sh"
 
-check_command bao
-check_command kubectl
-check_command jaq
 check_kubeconfig
 
 # Variables

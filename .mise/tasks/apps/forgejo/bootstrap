@@ -18,6 +18,7 @@ APP_CLUSTER=$(jaq -r '.cluster' <<< "$APP_INFO")
 POD_LABEL=app=forgejo
 # End variables
 
+check_kubeconfig
 bao_login "${DOMAIN_NAME?}"
 
 ###
