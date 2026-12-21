@@ -35,6 +35,47 @@
           "type": "string",
           "description": "Application subdomain (ex: \"secrets\" will be build to \"secrets.domain.tld\")"
         },
+        "get_fields": {
+          "type": "object",
+          "description": "List of field to display on \"credentials:get [app]\"",
+          "properties": {
+            "url": {
+              "type": "string",
+              "description": "The direct path to admin login page. NOTE: `$HOST is replaced by application host"
+            }
+          },
+          "patternProperties": {
+            "^[a-z_]+$": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "An raw displayed field"
+                },
+                {
+                  "type": "object",
+                  "description": "An dynamic field",
+                  "additionalProperties": false,
+                  "properties": {
+                    "openbao": {
+                      "type": "string",
+                      "description": "OpenBao field key (format: \"<secret_name>:<field>\", The path is builded to \"<cluster>/<app_name>/<secret_name\")",
+                      "pattern": "^[a-zA-Z0-9._-]+:[a-zA-Z0-9._-]+"
+                    },
+                    "fnox": {
+                      "type": "string",
+                      "description": "An fnox field key",
+                      "pattern": "^[A-Z0-9_]+"
+                    },
+                    "default": {
+                      "type": "string",
+                      "description": "Raw value if none OpenBao and Fnox could be found"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
         "oidc": {
           "type": "object",
           "required": [

@@ -10,6 +10,10 @@ applications:
     namespace: openbao
     subdomain: secrets
     seal_key_secret: openbao
+    get_fields:
+      url: "https://$HOST/ui/vault/auth?with=token"
+      token:
+        fnox: OPENBAO_TOKEN
     oidc:
       name: OpenBao
       project: developer
@@ -23,10 +27,23 @@ applications:
     namespace: zitadel
     subdomain: sso
     token_secret: zitadel-console-sa-pat
+    get_fields:
+      url: "https://$HOST/ui/v2/login/loginname"
+      username: admin
+      password:
+        fnox: ZITADEL_ADMIN_PASSWORD
   nextcloud:
     cluster: salamandre
     namespace: nextcloud
     subdomain: cloud
+    get_fields:
+      url: "https://$HOST/login?direct=1"
+      username:
+        openbao: auth:username
+        default: admin
+      password:
+        openbao: auth:password
+        fnox: NEXTCLOUD_ADMIN_PASSWORD
     oidc:
       name: Nextcloud
       project: public
@@ -36,6 +53,14 @@ applications:
     cluster: salamandre
     namespace: forgejo
     subdomain: git
+    get_fields:
+      url: "https://$HOST/user/login"
+      username:
+        openbao: auth:username
+        default: root
+      password:
+        openbao: auth:password
+        fnox: FORGEJO_ADMIN_PASSWORD
     oidc:
       name: Forgejo
       project: public
@@ -45,10 +70,24 @@ applications:
     cluster: salamandre
     namespace: vaultwarden
     subdomain: vault
+    get_fields:
+      url: "https://$HOST/admin"
+      token:
+        # openbao: auth:token # TODO: Currently is only stored in hashed
+        fnox: VAULTWARDEN_TOKEN
+  wallabag:
+    cluster: salamandre
+    namespace: wallabag
+    subdomain: wallabag
   litellm:
     cluster: salamandre
     namespace: ai
     subdomain: litellm
+    get_fields:
+      url: "https://$HOST/ui/"
+      master_key:
+        openbao: app:master_key
+        fnox:  LITELLM_MASTER_KEY
     oidc:
       name: LiteLLM
       project: developer
@@ -58,6 +97,9 @@ applications:
     cluster: salamandre
     namespace: ai
     subdomain: chat
+    get_fields:
+      url: "https://$HOST/ui/"
+      # TODO: fields is unknown
     oidc:
       name: OpenWebUI
       project: developer
@@ -71,6 +113,14 @@ applications:
     cluster: baku
     namespace: monitoring
     subdomain: monitor
+    get_fields:
+      url: "https://$HOST/login"
+      username:
+        openbao: auth:username
+        default: admin
+      password:
+        openbao: auth:password
+        fnox: GRAFANA_ADMIN_PASSWORD
     oidc:
       name: Grafana
       project: developer
@@ -80,3 +130,11 @@ applications:
     cluster: baku
     namespace: seaweedfs
     subdomain: baku
+    get_fields:
+      url: "https://$HOST/login"
+      username:
+        openbao: auth:username
+        default: admin
+      password:
+        openbao: auth:password
+        fnox: SEAWEEDFS_ADMIN_PASSWORD
