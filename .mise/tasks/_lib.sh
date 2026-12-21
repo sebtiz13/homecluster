@@ -129,7 +129,9 @@ log_error() {
 
 # Retrieve the full JSON configuration of an application
 # Usage: get_application <application> <domain_name>
-# Add `name` field, builds the `host` field (<subdomain>.<domain_name>)
+# Add `name` field, builds the `host` field (<subdomain>.<domain_name>) and
+# replaces every `$HOST` occurrence in `get_fields.*`, `oidc.redirect_uris[*]`
+# and `oidc.post_logout_redirect_uris[*]`
 get_application() {
   if [[ $# -ne 2 || -z ${1:-} || -z ${2:-} ]]; then
       printf 'Usage : get_application <application> <domain_name>\n' >&2
@@ -151,6 +153,15 @@ get_application() {
     | .name = $app
     | (if (.subdomain // "") != "" then .subdomain + "." + $domain else $domain end) as $host
     | .host = $host
+    | if .get_fields then
+        .get_fields |= map_values(if type == "string" then gsub("\\$HOST"; $host) else . end)
+      else . end
+    | if .oidc then
+        .oidc |= (
+          if .redirect_uris then .redirect_uris |= map(gsub("\\$HOST"; $host)) else . end
+          | if .post_logout_redirect_uris then .post_logout_redirect_uris |= map(gsub("\\$HOST"; $host)) else . end
+        )
+      else . end
   ' "$APPLICATIONS_FILE"
 }
 

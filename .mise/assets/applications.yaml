@@ -1,5 +1,6 @@
 # yaml-language-server: $schema=./applications.schema.json
 # List of applications configuration. For documentation follow the schema
+# NOTE: `$HOST is replaced by application host
 applications:
   ##
   # Salamandre
@@ -9,6 +10,14 @@ applications:
     namespace: openbao
     subdomain: secrets
     seal_key_secret: openbao
+    oidc:
+      name: OpenBao
+      project: developer
+      redirect_uris:
+        - "https://$HOST/v1/auth/oidc/callback"
+        - "https://$HOST/ui/vault/auth/oidc/oidc/callback"
+        - "https://localhost:8250/oidc/callback"
+      post_logout_redirect_uris: ["https://$HOST/"]
   zitadel:
     cluster: salamandre
     namespace: zitadel

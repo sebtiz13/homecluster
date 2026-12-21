@@ -2,13 +2,6 @@
   hosts: salamandre
   tags: kubernetes
   tasks:
-    - name: Configure openbao oidc
-      tags:
-        - openbao
-        - oidc
-      ansible.builtin.import_role:
-        name: openbao_oidc
-
     - name: Zitadel (OIDC) | Create applications access
       ansible.builtin.import_tasks: tasks/s_apps/oidc.yaml
     - name: External-secrets | Force sync applications secrets

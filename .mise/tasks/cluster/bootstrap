@@ -59,5 +59,9 @@ if contains_element salamandre "${HOSTS[@]}"; then
   mise run apps:openbao:bootstrap
   mise run apps:zitadel:bootstrap
 
+  # OIDC
+  mise run apps:openbao:config-oidc
+
+  # Special bootstrap for services
   mise run apps:vaultwarden:bootstrap
 fi

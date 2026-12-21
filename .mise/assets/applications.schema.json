@@ -34,6 +34,41 @@
         "subdomain": {
           "type": "string",
           "description": "Application subdomain (ex: \"secrets\" will be build to \"secrets.domain.tld\")"
+        },
+        "oidc": {
+          "type": "object",
+          "required": [
+            "name",
+            "project",
+            "redirect_uris",
+            "post_logout_redirect_uris"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "Zitadel display application name"
+            },
+            "project": {
+              "type": "string",
+              "enum": ["developer", "public"],
+              "description": "Zitadel project name"
+            },
+            "redirect_uris": {
+              "type": "array",
+              "description": "Accepted URLs. NOTE: `$HOST is replaced by application host",
+              "items": {
+                "type": "string"
+              }
+            },
+            "post_logout_redirect_uris": {
+              "type": "array",
+              "description": "Accepted URLs. NOTE: `$HOST is replaced by application host",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
         }
       }
     }

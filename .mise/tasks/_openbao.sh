@@ -4,6 +4,19 @@
 # shellcheck source=.mise/tasks/_lib.sh
 source "$MISE_PROJECT_ROOT/.mise/tasks/_lib.sh"
 
+# Export `BAO_ADDR` and `BAO_TOKEN` to use `bao` command
+# Usage: bao_login <domain_name>
+bao_login() {
+  local domain_name=$1
+
+  BAO_ADDR=https://$(get_application_host openbao "$domain_name")
+  BAO_TOKEN=$(fnox_get OPENBAO_TOKEN) || {
+    log_error "OPENBAO_TOKEN not found in fnox"
+    exit 1
+  }
+  declare -rgx BAO_ADDR BAO_TOKEN
+}
+
 ensure_bao_secret_engine() {
   local list=$1
   local path=$2
