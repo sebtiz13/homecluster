@@ -23,8 +23,7 @@ mise run credentials:init
 
 if [ "$APP_ENV" = "dev" ]; then
   mise run --skip-deps vm:create $HOST_FLAG
-  echo "Waiting VMs start..."
-  sleep 20
+  mise run --skip-deps vm:wait $HOST_FLAG
 fi
 
 mise run --skip-deps node:setup $HOST_FLAG

@@ -216,3 +216,18 @@ fnox_set() {
 fnox_get() {
   fnox get -c fnox.local.toml -P "$APP_ENV" "$@"
 }
+
+###
+# VM
+###
+
+get_vm_state() {
+  local vm="$1"
+  local state
+
+  if state=$(virsh domstate "$vm" 2>/dev/null); then
+    echo "$state" | tr -d '\r' | xargs
+  else
+    echo "not-found"
+  fi
+}
