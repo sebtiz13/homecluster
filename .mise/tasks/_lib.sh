@@ -2,41 +2,6 @@
 #MISE hide=true
 APPLICATIONS_FILE="$MISE_PROJECT_ROOT/.mise/assets/applications.yaml"
 
-# Validate DOMAIN_NAME
-# Usage: validate_args <environment> [domain]
-validate_args() {
-  local env="$1"
-  local domain="$2"
-  # Fallback domain in dev to apply regex
-  if [[ "$env" == "dev" && -z "$domain" ]]; then
-    domain="${VM_DOMAIN_NAME:-local.vm}"
-  fi
-
-  if [[ "$env" == "production" && -z "$domain" ]]; then
-    log_error "<domain> is required in production environment"
-    exit 1
-  fi
-
-  local regex='^([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$'
-  if [[ ! "$domain" =~ $regex ]]; then
-    log_error "<domain> ($domain) is not a valid domain name"
-    exit 1
-  fi
-}
-
-# Resolve domain name with development fallback
-# Usage: resolve_domain <environment> [domain]
-resolve_domain() {
-  local env="$1"
-  local domain="$2"
-
-  if [[ "$env" == "dev" && -z "$domain" ]]; then
-    echo "${VM_DOMAIN_NAME:-local.vm}"
-  else
-    echo "$domain"
-  fi
-}
-
 # Build --limit flag if host is defined
 # Usage: limit_flag [hostname]
 limit_flag() {
@@ -47,22 +12,24 @@ limit_flag() {
 }
 
 # Run ansible playbook
-# Usage: run_ansible <step> <environment> [domain] [rest]
+# Usage: run_ansible <step> <domain_name> [rest...]
 run_ansible() {
-  local git_branch
-  local rest
+  local step=$1
+  local domain_name=$2
+  local raw_rest=${3-}
+  local rest environment
 
-  # Handle rest arg
-  if [[ "${3:-}" == -* ]]; then
-    IFS=" " read -r -a rest <<< "${3:-}"
+  if [ "$APP_ENV" == "prod" ]; then
+    environment=production
   else
-    git_branch=$(git rev-parse --abbrev-ref HEAD)
-    # shellcheck disable=SC2089
-    IFS=" " read -r -a rest <<< "${4:-}"
-    rest+=(--extra-vars "root_domain=$3" --extra-vars "git_branch=$git_branch")
+    environment=dev
   fi
 
-  cd "$ANSIBLE_DIR" && ansible-playbook --inventory "inventories/$2" "${rest[@]}" "$1.yaml"
+  # Handle rest arg
+  IFS=" " read -r -a rest <<< "$raw_rest"
+  rest+=(--extra-vars "root_domain=$domain_name")
+
+  cd "$ANSIBLE_DIR" && ansible-playbook --inventory "inventories/$environment" "${rest[@]}" "$step.yaml"
   cd ~- || return
 }
 
