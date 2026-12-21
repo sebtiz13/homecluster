@@ -1,8 +1,0 @@
-- name: Configure salamandre applications
-  hosts: salamandre
-  tags: kubernetes
-  tasks:
-    - name: Register forgejo runner
-      tags: forgejo
-      delegate_to: localhost
-      ansible.builtin.import_tasks: tasks/s_forgejo_runner.yaml

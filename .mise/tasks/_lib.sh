@@ -223,6 +223,22 @@ wait_namespace() {
   fi
 }
 
+# Waiting pod to be available
+# Usage: wait_pod <namespace> <label> <context> [wait_timeout]
+wait_pod() {
+  local namespace=$1
+  local label=$2
+  local context=$3
+  local wait_timeout=${4:-300s}
+
+  log_notice "Waiting pod with label \"$label\" in namespace \"$namespace\"..."
+  if ! kubectl wait --context="$context" --for=create --for=condition=Ready pod \
+      -n "$namespace" -l "$label" --timeout="$wait_timeout" >/dev/null; then
+    log_error "Pod with label \"$label\" doesn't exist after $wait_timeout in namespace \"$namespace\""
+    exit 1
+  fi
+}
+
 ###
 # Fnox
 ###

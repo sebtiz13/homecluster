@@ -76,4 +76,5 @@ if contains_element salamandre "${HOSTS[@]}"; then
 
   # Special bootstrap for services
   mise run apps:vaultwarden:bootstrap
+  mise run apps:forgejo:bootstrap
 fi

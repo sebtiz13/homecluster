@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+#MISE description="Bootstrap Forgejo (register runner)"
+#MISE secrets=["DOMAIN_NAME"]
+
+set -euo pipefail
+
+# shellcheck source=.mise/tasks/_lib.sh
+source "$MISE_PROJECT_ROOT/.mise/tasks/_lib.sh"
+# shellcheck source=.mise/tasks/_openbao.sh
+source "$MISE_PROJECT_ROOT/.mise/tasks/_openbao.sh"
+
+# Variables
+APP_INFO=$(get_application forgejo "${DOMAIN_NAME?}")
+APP_NAME=$(jaq -r '.name' <<< "$APP_INFO")
+APP_NAMESPACE=$(jaq -r '.namespace' <<< "$APP_INFO")
+APP_CLUSTER=$(jaq -r '.cluster' <<< "$APP_INFO")
+
+POD_LABEL=app=forgejo
+# End variables
+
+bao_login "${DOMAIN_NAME?}"
+
+###
+
+###
+# Waiting token is generated
+###
+if ! secret=$(bao_wait_kv_get "$APP_CLUSTER" "$APP_NAME/runner"); then
+  exit 1
+fi
+RUNNER_TOKEN=$(jaq -r '.data.data.token' <<< "$secret")
+
+
+###
+# Register runner
+###
+log_info "Register token..."
+
+wait_pod "$APP_NAMESPACE" "$POD_LABEL" "$APP_CLUSTER"
+
+POD_NAME=$(kubectl --context="$APP_CLUSTER" -n "$APP_NAMESPACE" get pods \
+  -l "$POD_LABEL" -o jsonpath='{.items[0].metadata.name}')
+kubectl --context="$APP_CLUSTER" -n "$APP_NAMESPACE" exec -c forgejo "$POD_NAME" -- \
+    forgejo forgejo-cli actions register \
+      --name 'default' \
+      --secret "$RUNNER_TOKEN" >/dev/null
+log_notice "Runner as been registered"
