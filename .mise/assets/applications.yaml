@@ -1,6 +1,9 @@
 # yaml-language-server: $schema=./applications.schema.json
 # List of applications configuration. For documentation follow the schema
 # NOTE: `$HOST is replaced by application host
+#
+# NOTE: For have credentials be backup by `backup:credentials` the fields in
+# NOTE: `get_fields` MUST have `openbao` AND `fnox` refs.
 applications:
   ##
   # Salamandre
