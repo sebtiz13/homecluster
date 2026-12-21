@@ -1,5 +1,0 @@
-smtp_auth:
-  host: mailhog.mailhog.svc
-  port: "1025"
-  username: "contact@{{ root_domain }}"
-  password: password

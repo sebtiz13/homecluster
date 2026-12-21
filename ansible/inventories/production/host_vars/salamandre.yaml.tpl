@@ -26,20 +26,6 @@ zfs_pool:
     []
     # - /dev/by-uuid/5e3051da-d345-4a1c-be59-e987678c005e
 
-smtp_auth:
-  host: host
-  port: "465"
-  username: "contact@{{ root_domain }}"
-  password: user
-
-# The user need to be able to :
-# - add, edit and delete sub domain
-# - add, edit, delete TLS certificate
-ovh_credentials:
-  application_key: ""
-  application_secret: ""
-  consumer_key: ""
-
 # Kubernetes domain
 # This is useful when the kubernetes host differ from `root_domain` (`DOMAIN_NAME` env var).
 # Eg. `DOMAIN_NAME` is set to `local.vm` but you want salamandre kubernetes at `home2.local.vm`, so add `k3s_domain` with value `home.local.vm` to the `salamandre.yaml` file.
