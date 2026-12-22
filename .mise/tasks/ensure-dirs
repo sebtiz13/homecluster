@@ -4,6 +4,11 @@
 
 set -euo pipefail
 
-echo "Creating required folders..."
+# shellcheck source=.mise/tasks/_lib.sh
+source "$MISE_PROJECT_ROOT/.mise/tasks/_lib.sh"
+
+###
+
+log_info "Creating required folders..."
 mkdir -p "${OUT_DIR}/kubeconfig"
 mkdir -p "${OUT_DIR}/vms"
