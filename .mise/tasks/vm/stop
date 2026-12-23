@@ -6,17 +6,22 @@
 #USAGE }
 
 set -euo pipefail
-# shellcheck disable=SC1091
-source "$(dirname "$0")/../_lib.sh"
 
+# shellcheck source=.mise/tasks/_lib.sh
+source "$MISE_PROJECT_ROOT/.mise/tasks/_lib.sh"
+
+# Variables
 NETWORK="sebtiz13"
 ALL_HOSTS=(salamandre baku)
+# End variables
 
 HOST_ARG=${usage_host:-}
 HOSTS=("${ALL_HOSTS[@]}")
 if [[ "$HOST_ARG" != "all" ]]; then
   HOSTS=("$HOST_ARG")
 fi
+
+###
 
 stop_network() {
   local net="$1"
@@ -28,17 +33,6 @@ stop_network() {
     virsh net-destroy --network "$net"
   else
     echo "Network $net already inactive"
-  fi
-}
-
-get_vm_state() {
-  local vm="$1"
-  local state
-
-  if state=$(virsh domstate "$vm" 2>/dev/null); then
-    echo "$state" | tr -d '\r' | xargs
-  else
-    echo "not-found"
   fi
 }
 

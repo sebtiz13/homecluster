@@ -1,24 +1,29 @@
 #!/usr/bin/env bash
 #MISE description="Trigger a manual backup"
+#MISE interactive=true
+#USAGE flag "--global-kubeconfig" help="Use global kubeconfig."
 #USAGE flag "--date <date>" help="Force run an specific date backup (mainly for testing, Default: Today)."
 #USAGE flag "-f --full" help="Force an full backup (ignore incremental logic)."
-#USAGE arg "<environment>" env="ENVIRONMENT" help="Targeted environment" {
-#USAGE   choices "dev" "production"
-#USAGE }
 
 set -euo pipefail
 
-# --- Variables ---
+# shellcheck source=.mise/tasks/_lib.sh
+source "$MISE_PROJECT_ROOT/.mise/tasks/_lib.sh"
 
+# Variables
+CONTEXT=salamandre
 NAMESPACE="backup"
 CRONJOB_NAME="zfs-s3-backup"
 CONTAINER_INDEX=0
 JOB_NAME_PREFIX="manual-backup"
-FORCE_FULL_BACKUP=${usage_full:-false}
-ENVIRONMENT="${usage_environment?}"
-DEV_KUBECONFIG="${OUT_DIR?}/kubeconfig/dev.yaml"
+# End variables
 
-# --- Functions ---
+FORCE_FULL_BACKUP=${usage_full:-false}
+USE_GLOBAL_KUBECONFIG=${usage_global_kubeconfig:-false}
+
+###
+
+log_info "Creating backup..."
 
 # Check if date is valid with "YYYYMMDD" format.
 # Usage: validate_date_format "date"
@@ -28,7 +33,7 @@ validate_date_format() {
   # Check if format is valid
   local regex='^([0-9]{4})([0-9]{2})([0-9]{2})$'
   if [[ ! "$date_str" =~ $regex ]]; then
-    echo "ERROR: Date '$date_str' is not in the required YYYYMMDD format (Regex failed)."
+    log_error "Date '$date_str' is not in the required YYYYMMDD format (Regex failed)."
     return 1
   fi
 
@@ -38,7 +43,7 @@ validate_date_format() {
   local day="${BASH_REMATCH[3]}"
   local canonical_date="${year}-${month}-${day}"
   if ! date -d "$canonical_date" >/dev/null 2>&1; then
-    echo "ERROR: Date '$date_str' is structurally correct but is not a valid calendar date (e.g., February 30th)."
+    log_error "Date '$date_str' is structurally correct but is not a valid calendar date (e.g., February 30th)."
     return 1
   fi
 
@@ -52,60 +57,62 @@ confirm() {
   [[ "$reply" =~ ^[Yy]([Ee][Ss])?$ ]]
 }
 
-# --- Main logic ---
-
+##
 # Validate date
+###
 CUSTOM_DATE=${usage_date:-"$(date +%Y%m%d)"}
 if ! validate_date_format "$CUSTOM_DATE"; then
   exit 1
 fi
 
-# Select right context
-case "$ENVIRONMENT" in
-  dev)
-    if [[ ! -f "$DEV_KUBECONFIG" ]]; then
-      echo "Missing kubeconfig: $DEV_KUBECONFIG" >&2
-      exit 1
-    fi
-    export KUBECONFIG="$DEV_KUBECONFIG"
-    echo "Environment: development"
-    echo "Using kubeconfig: $KUBECONFIG"
-  ;;
-  production)
-    echo "Environment: production"
-    echo "Using global kubeconfig"
-  ;;
-  *)
-    echo "Unknown environment: $ENVIRONMENT" >&2
+###
+# Resolve kubeconfig and context
+###
+log_notice "Environment: $APP_ENV"
+
+if [ "$USE_GLOBAL_KUBECONFIG" == "true" ]; then
+  unset KUBECONFIG
+  log_notice "Using global kubeconfig"
+
+  # Override context with global current
+  CONTEXT="$(kubectl config current-context 2>/dev/null || true)"
+  if [[ -z "$CONTEXT" ]]; then
+    log_error "No current kubectl context found" >&2
     exit 1
-  ;;
-esac
-current_context="$(kubectl config current-context 2>/dev/null || true)"
-if [[ -z "$current_context" ]]; then
-  echo "No current kubectl context found" >&2
-  exit 1
-fi
-echo "Current context: $current_context"
-if ! confirm "Continue with context '$current_context'?"; then
-  echo "Aborted."
-  exit 0
+  fi
+  log_notice "Using context: $CONTEXT"
+  if ! confirm "Continue with context '$CONTEXT'?"; then
+    log_info "Aborted."
+    exit 0
+  fi
+else
+  if [[ ! -f "$KUBECONFIG" ]]; then
+    log_error "Missing kubeconfig: $KUBECONFIG" >&2
+    exit 1
+  fi
+  log_notice "Using kubeconfig: $KUBECONFIG"
+  log_notice "Using context: $CONTEXT"
 fi
 
+###
+# Run backup
+###
 JOB_NAME="${JOB_NAME_PREFIX}-${CUSTOM_DATE}$(date +%H%M%S)"
-export YQ_CINDEX=$CONTAINER_INDEX
-export YQ_DATE="$CUSTOM_DATE"
-export YQ_FULL_FLAG="$FORCE_FULL_BACKUP"
 
-kubectl delete job -n "$NAMESPACE" "$JOB_NAME" || true
+kubectl delete job --context="$CONTEXT" -n "$NAMESPACE" "$JOB_NAME" || true
+
 # Create JOB from original cronjob
-kubectl create job "$JOB_NAME" --from=cronjob/"$CRONJOB_NAME" -n "$NAMESPACE" --dry-run=client -o yaml | \
+kubectl create job --context="$CONTEXT" -n "$NAMESPACE" "$JOB_NAME" --from=cronjob/"$CRONJOB_NAME" --dry-run=client -o yaml | \
 # Add env variables
-yq eval '.spec.template.spec.containers[env(YQ_CINDEX)].env |= (. // []) +
-  [{"name": "MANUAL_DATE", "value": "" + env(YQ_DATE)}] +
-  [{"name": "FORCE_FULL_BACKUP", "value": "" + env(YQ_FULL_FLAG)}]' | \
+jaq --argjson cindex "$CONTAINER_INDEX" \
+    --arg date "$CUSTOM_DATE" \
+    --arg full_flag "$FORCE_FULL_BACKUP" \
+    '.spec.template.spec.containers[$cindex].env |= (. // []) + [
+      {"name": "MANUAL_DATE", "value": $date},
+      {"name": "FORCE_FULL_BACKUP", "value": $full_flag}
+    ]' | \
 # Deploy job
-kubectl create -f -
+kubectl create --context="$CONTEXT" -f -
 
-unset YQ_CINDEX YQ_DATE YQ_FULL_FLAG
-
-echo "SUCCESS: Job $JOB_NAME as been created. Use 'kubectl logs -f job/$JOB_NAME -n $NAMESPACE' to see logs."
+log_info "SUCCESS! Job $JOB_NAME as been created."
+log_notice "Use 'kubectl logs --context=$CONTEXT -n $NAMESPACE -f job/$JOB_NAME' to see logs."

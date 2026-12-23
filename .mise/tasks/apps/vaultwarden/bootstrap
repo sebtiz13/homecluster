@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+#MISE description="Bootstrap Vaultwarden (create token)"
+#MISE secrets=["DOMAIN_NAME"]
+#MISE depends=["init"]
+# TODO: migrate to another way to login
+
+set -euo pipefail
+
+# shellcheck source=.mise/tasks/_lib.sh
+source "$MISE_PROJECT_ROOT/.mise/tasks/_lib.sh"
+# shellcheck source=.mise/tasks/_openbao.sh
+source "$MISE_PROJECT_ROOT/.mise/tasks/_openbao.sh"
+
+check_command argon2
+
+# Variables
+APP_INFO=$(get_application vaultwarden "${DOMAIN_NAME?}")
+APP_NAME=$(jaq -r '.name' <<< "$APP_INFO")
+APP_CLUSTER=$(jaq -r '.cluster' <<< "$APP_INFO")
+# End variables
+
+bao_login "${DOMAIN_NAME?}"
+
+###
+
+log_info "Creating token..."
+if [ -z "$(fnox_get VAULTWARDEN_TOKEN 2>/dev/null)" ]; then
+  fnox_set VAULTWARDEN_TOKEN --generate --generate-type base64 --length 48 >/dev/null
+fi
+if [ -z "$(fnox_get VAULTWARDEN_SALT 2>/dev/null)" ]; then
+  fnox_set VAULTWARDEN_SALT --generate --generate-type base64 --length 32 >/dev/null
+fi
+
+hashed_token=$(fnox_get VAULTWARDEN_TOKEN | argon2 "$(fnox_get VAULTWARDEN_SALT)" -e -id -k 65540 -t 3 -p 4)
+bao kv put -mount="$APP_CLUSTER" "$APP_NAME/auth" \
+  hashed_token="$hashed_token" >/dev/null
+log_notice "Secret \"$APP_NAME/auth\" as been created/updated."

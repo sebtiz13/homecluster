@@ -1,22 +1,36 @@
+#:schema https://mise.jdx.dev/schema/mise.json
+min_version = "2026.10.4"
+
 [tools]
-python = "3.14.9"  # Python 3.15 is not supported by ansible
+python = "3.14.9"   # Python 3.15 is not supported by ansible
 uv = "0.13.5"
 mkcert = "1.4.4"
-jq = "1.8.2"
-yq = "4.54.1"
 kubectl = "1.37.3"
 flux2 = "2.10.1"
 kustomize = "5.8.3" # needed for `lookup('kubernetes.core.kustomize')`
-# MISSING openSSL, argon2, pwgen, so currently simply check if they are present in "mise run init"
+fnox = "1.52.0"
+age = "1.4.0"
+openbao = "2.7.3"
+jaq = "3.2.0"
+# MISSING argon2, so currently simply check if they are present in "mise run init"
 
 [settings]
+experimental = true                   # Required for fnox usage
+task.output = "prefix"
 python.uv_venv_auto = "create|source"
 
 [env]
 _.python.venv = { path = "ansible/.venv", create = true }
-VM_DOMAIN_NAME = "local.vm"
+APP_ENV = "dev"
+FNOX_PROFILE = "dev"
+TZ = "Europe/Paris"
 ANSIBLE_DIR = "./ansible"
-OUT_DIR = "./out"
+OUT_DIR = "{{ config_root }}/out"
+KUBECONFIG = "{{ env.OUT_DIR }}/kubeconfig/{{ env.APP_ENV }}.yaml"
+GIT_REPO_URL = "https://github.com/sebtiz13/homecluster"
+
+[secrets.fnox]
+profile = "dev"
 
 [tasks.init]
 description = "Full initialization (first setup)"

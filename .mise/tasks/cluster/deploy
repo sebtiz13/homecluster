@@ -7,32 +7,24 @@
 #USAGE   choices "salamandre" "baku" "all"
 #USAGE   default "all"
 #USAGE }
-#USAGE arg "<environment>" env="ENVIRONMENT" help="Deployment environment" {
-#USAGE   choices "dev" "production"
-#USAGE }
-#USAGE arg "[domain]" env="DOMAIN_NAME" help="Domain name"
 
 set -euo pipefail
-# shellcheck disable=SC1091
-source "$(dirname "$0")/../_lib.sh"
+
+# shellcheck source=.mise/tasks/_lib.sh
+source "$MISE_PROJECT_ROOT/.mise/tasks/_lib.sh"
 
 # Validate and parse arguments
-ENVIRONMENT="${usage_environment?}"
-DOMAIN="${usage_domain:-}"
 HOST_FLAG=${usage_host:+--host "$usage_host"}
 
-validate_args "$ENVIRONMENT" "$DOMAIN"
-DOMAIN=$(resolve_domain "$ENVIRONMENT" "$DOMAIN")
+###
 
 # Run sub commands
-mise run credentials:generate "$ENVIRONMENT"
+mise run credentials:init
 
-if [ "$ENVIRONMENT" = "dev" ]; then
-  mise run vm:create $HOST_FLAG
-  echo "Waiting VMs start..."
-  sleep 20
+if [ "$APP_ENV" = "dev" ]; then
+  mise run --skip-deps vm:create $HOST_FLAG
+  mise run --skip-deps vm:wait $HOST_FLAG
 fi
 
-mise run node:setup "$ENVIRONMENT" "$DOMAIN" $HOST_FLAG
-mise run cluster:bootstrap "$ENVIRONMENT" "$DOMAIN" $HOST_FLAG
-mise run cluster:configure "$ENVIRONMENT" "$DOMAIN" $HOST_FLAG
+mise run --skip-deps node:setup $HOST_FLAG
+mise run --skip-deps cluster:bootstrap $HOST_FLAG

@@ -1,0 +1,206 @@
+#!/usr/bin/env bash
+#MISE description="Bootstrap zitadel (initialize projects)"
+#MISE secrets=["DOMAIN_NAME"]
+
+set -euo pipefail
+
+# shellcheck source=.mise/tasks/_lib.sh
+source "$MISE_PROJECT_ROOT/.mise/tasks/_lib.sh"
+# shellcheck source=.mise/tasks/_zitadel.sh
+source "$MISE_PROJECT_ROOT/.mise/tasks/_zitadel.sh"
+
+# Variables
+APP_INFO=$(get_application zitadel "${DOMAIN_NAME?}")
+APP_HOST=$(jaq -r .host <<< "$APP_INFO")
+
+GROUPS_CLAIM_SCRIPT="$MISE_PROJECT_ROOT/.mise/assets/zitadel/actions/groupsClaim.js"
+QUOTA_CLAIM_SCRIPT="$MISE_PROJECT_ROOT/.mise/assets/zitadel/actions/quotaClaim.js"
+# End variables
+
+###
+
+
+###
+# Login to Zitadel
+###
+log_notice "Waiting for Zitadel..."
+until [ "$(curl -s -o /dev/null -w '%{http_code}' "https://${APP_HOST}/debug/ready")" -eq 200 ]; do
+  sleep 2
+done
+
+zitadel_login "${DOMAIN_NAME?}"
+
+ZITADEL_ORGANIZATION=$(zitadel_api POST /v2/organizations/_search '{"query":{"limit":1}}' \
+    | jaq -r '.result[0].id') || {
+  log_error "Failed to retrieve organization."
+  exit 1
+}
+
+###
+# Create project
+###
+# Usage: ensure_project <name> <manual_authorization>
+ensure_project() {
+  trap 'trap - ERR; return 1' ERR
+  local name="$1" manual_authorization="$2"
+  local pid
+  pid=$(zitadel_get_project_id "$name")
+
+  if [ -z "$pid" ]; then
+    # Create project
+    pid=$(zitadel_api POST "/zitadel.project.v2.ProjectService/CreateProject" '{
+      "organizationId": "'"$ZITADEL_ORGANIZATION"'",
+      "name": "'"$name"'",
+      "projectRoleAssertion": true,
+      "authorizationRequired": '"$manual_authorization"',
+      "projectAccessRequired": true
+    }' | jaq -r '.projectId')
+    log_notice "Project \"$name\" ($pid) as been created."
+
+    # Create role operator
+    zitadel_api POST "/zitadel.project.v2.ProjectService/AddProjectRole" '{
+      "projectId": "'"$pid"'",
+      "roleKey": "operator",
+      "displayName": "Operator"
+    }' >/dev/null
+    log_notice "Role Operator in project \"$name\" as been created."
+
+    # Create role admin
+    zitadel_api POST "/zitadel.project.v2.ProjectService/AddProjectRole" '{
+      "projectId": "'"$pid"'",
+      "roleKey": "admin",
+      "displayName": "Administrator"
+    }' >/dev/null
+    log_notice "Role Administrator in project \"$name\" as been created."
+  else
+    log_notice "Project \"$name\" already created. Skip."
+  fi
+
+  trap - ERR
+  echo "$pid"
+}
+
+log_info "Crating projects..."
+DEVELOPER_PID=$(ensure_project "developer" true)
+PUBLIC_PID=$(ensure_project "public" false)
+
+###
+# Create users
+###
+# Usage: give_role <user_id> <project_name> <role>
+give_role() {
+  local user_id=$1
+  local project_name=$2
+  local role=$3
+
+  local project_id
+  if [ "$project_name" == "developer" ]; then
+    project_id=$DEVELOPER_PID
+  else
+    project_id=$PUBLIC_PID
+  fi
+
+  zitadel_api POST /zitadel.authorization.v2.AuthorizationService/CreateAuthorization '{
+    "userId": "'"$user_id"'",
+    "projectId": "'"$project_id"'",
+    "organizationId": "'"$ZITADEL_ORGANIZATION"'",
+    "roleKeys": [ "'"$role"'" ]
+  }' >/dev/null
+  log_notice "Role \"$role\" for project \"$project_name\" as been granted."
+}
+
+log_info "Creating users..."
+if [ -z "$(fnox_get ZITADEL_ADMIN_PASSWORD 2>/dev/null)" ]; then
+  gen_password | fnox_set ZITADEL_ADMIN_PASSWORD -
+fi
+
+user_admin_id=$(zitadel_create_user admin admin ZITADEL "admin@${DOMAIN_NAME?}" "$(fnox_get ZITADEL_ADMIN_PASSWORD)")
+if [ ! -z "$user_admin_id" ]; then
+  log_notice "User admin as been created."
+
+  # Add instance permission
+  zitadel_api POST /zitadel.internal_permission.v2.InternalPermissionService/CreateAdministrator '{
+    "userId": "'"$user_admin_id"'",
+    "resource": { "instance": true },
+    "roles": [ "IAM_OWNER" ]
+  }' >/dev/null
+  log_notice "Instance permission granted to admin."
+
+  # Add organization permission
+  zitadel_api POST /zitadel.internal_permission.v2.InternalPermissionService/CreateAdministrator '{
+    "userId": "'"$user_admin_id"'",
+    "resource": { "organizationId": "'"$ZITADEL_ORGANIZATION"'" },
+    "roles": [ "ORG_OWNER" ]
+  }' >/dev/null
+  log_notice "Organization permission granted to admin."
+
+  # Add admin role to projects
+  give_role "$user_admin_id" "developer" "admin"
+  give_role "$user_admin_id" "public" "admin"
+else
+  log_notice "User admin already created. Skip"
+fi
+
+user_test_id=$(zitadel_create_user test test TEST "test@${DOMAIN_NAME?}" "Test123!")
+user_quota="1 GB"
+if [ ! -z "$user_test_id" ]; then
+  log_notice "User test as been created."
+
+  give_role "$user_test_id" "public" "operator"
+
+  # Add quota metadata
+  zitadel_api POST /zitadel.user.v2.UserService/SetUserMetadata '{
+    "userId": "'"$user_test_id"'",
+    "metadata": [{
+      "key": "quota",
+      "value": "'"$(echo "$user_quota" | base64)"'"
+    }]
+  }' >/dev/null
+else
+  log_notice "User test already created. Skip"
+fi
+
+###
+# Create actions & triggers
+# TODO: This still use V1 due to need of webhook in V2. We have until release of Zitadel V5 to migrate.
+###
+# Usage: ensure_action <name> <script_path>
+ensure_action() {
+  trap 'trap - ERR; return 1' ERR
+  local name=$1
+  local script_path=$2
+  local payload id
+
+  payload=$(jaq -n --arg n "$name" --rawfile s "$script_path" '{name: $n, allowedToFail: true, script: $s}')
+  id=$(EXPECTED_CODES="200 409" zitadel_api POST /management/v1/actions "$payload" \
+    | jaq -r '.id // empty')
+  if [ -z "$id" ]; then
+    log_notice "Action $name already created. Skip."
+
+    # Find project to always return id
+    id=$(zitadel_api POST /management/v1/actions/_search '{
+      "query": { "limit": 1 },
+      "queries": [{
+        "actionNameQuery": {
+          "name": "'"$name"'",
+          "method": "TEXT_QUERY_METHOD_EQUALS"
+        }
+      }]
+    }' | jaq -r '.result[0].id')
+  fi
+
+  trap - ERR
+  echo "$id"
+}
+
+log_info "Create actions..."
+action_groups_id=$(ensure_action groupsClaim "$GROUPS_CLAIM_SCRIPT")
+action_quota_id=$(ensure_action quotaClaim "$QUOTA_CLAIM_SCRIPT")
+
+log_info "Create triggers..."
+flow=2 # Complement token
+triggers_body=$(jaq -n --arg g "$action_groups_id" --arg q "$action_quota_id" '{actionIds: [$g, $q]}')
+for trigger in 4 5; do # 4=Pre Userinfo creation, 5=Pre access token creation
+  zitadel_api POST "/management/v1/flows/$flow/trigger/$trigger" "$triggers_body" >/dev/null
+done
+log_notice "Triggers as been created/updated."

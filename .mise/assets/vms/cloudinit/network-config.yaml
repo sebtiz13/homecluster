@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/canonical/cloud-init/refs/heads/main/cloudinit/config/schemas/schema-network-config-v2.json
+network:
+  version: 2
+  ethernets:
+    enp1s0:
+      dhcp4: false
+      addresses:
+        - "$NIC_ADDRESS"
+      nameservers:
+        addresses:
+          - "192.168.12.1"
+      routes:
+        - to: 0.0.0.0/0
+          via: "192.168.12.1"

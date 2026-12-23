@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+#MISE description="Configure OpenBao OIDC with Zitadel"
+#MISE secrets=["DOMAIN_NAME"]
+
+set -euo pipefail
+
+# shellcheck source=.mise/tasks/_lib.sh
+source "$MISE_PROJECT_ROOT/.mise/tasks/_lib.sh"
+# shellcheck source=.mise/tasks/_openbao.sh
+source "$MISE_PROJECT_ROOT/.mise/tasks/_openbao.sh"
+
+# Variables
+APP_INFO=$(get_application openbao "${DOMAIN_NAME?}")
+APP_NAME=$(jaq -r '.name' <<< "$APP_INFO")
+APP_CLUSTER=$(jaq -r '.cluster' <<< "$APP_INFO")
+
+OIDC_URL=https://$(get_application_host zitadel "${DOMAIN_NAME?}")
+OIDC_REDIRECT_URIS=$(jaq -r '.oidc.redirect_uris | join(",")' <<< "$APP_INFO")
+
+READER_ROLE_NAME=reader
+READER_POLICY="$MISE_PROJECT_ROOT/.mise/assets/openbao/policies/oidc/reader.hcl"
+ADMIN_ROLE_NAME="admin"
+ADMIN_POLICY="$MISE_PROJECT_ROOT/.mise/assets/openbao/policies/oidc/admin.hcl"
+OPERATOR_ROLE_NAME=operator
+OPERATOR_POLICY="$MISE_PROJECT_ROOT/.mise/assets/openbao/policies/oidc/operator.hcl"
+
+CA_CERT="${OUT_DIR?}/vms/rootCA.pem"
+# End variables
+
+bao_login "${DOMAIN_NAME?}"
+
+###
+
+###
+# Create/Retrieve Zitadel credentials
+###
+
+if ! oidc_secret=$(bao kv get -format=json -mount="$APP_CLUSTER" "$APP_NAME/oidc" 2>/dev/null); then
+  log_error "Could not found secret \"$APP_CLUSTER/$APP_NAME/oidc\", please run \"mise run apps:zitadel:new-oidc openbao\" first."
+  exit 1
+fi
+ZITADEL_CLIENT_ID=$(jaq -r '.data.data.clientID' <<< "$oidc_secret")
+ZITADEL_CLIENT_SECRET=$(jaq -r '.data.data.clientSecret' <<< "$oidc_secret")
+
+###
+# Configure OpenBao auth
+###
+log_info "Create Auth"
+auth_list=$(bao auth list -format=json)
+create_bao_auth_method "$auth_list" oidc oidc || true
+
+# Keep rewrite in case of secret refresh
+oidc_args=(
+  oidc_discovery_url="$OIDC_URL" \
+  oidc_client_id="$ZITADEL_CLIENT_ID" \
+  oidc_client_secret="$ZITADEL_CLIENT_SECRET" \
+  default_role="$READER_ROLE_NAME"
+)
+if [ "$APP_ENV" == "dev" ]; then
+  oidc_args+=(oidc_discovery_ca_pem="$(cat "$CA_CERT")")
+fi
+bao write "auth/oidc/config" "${oidc_args[@]}" >/dev/null
+log_notice "Oidc as been configured."
+
+###
+# Create policies
+###
+log_info "Create \"$READER_ROLE_NAME\", \"$ADMIN_ROLE_NAME\" and \"$OPERATOR_ROLE_NAME\" policies..."
+bao policy write "$READER_ROLE_NAME" "$READER_POLICY" >/dev/null
+bao policy write "$ADMIN_ROLE_NAME" "$ADMIN_POLICY" >/dev/null
+bao policy write "$OPERATOR_ROLE_NAME" "$OPERATOR_POLICY" >/dev/null
+log_notice "Policies as been created."
+
+bao write "auth/oidc/role/$READER_ROLE_NAME" \
+  bound_audiences="$ZITADEL_CLIENT_ID" \
+  allowed_redirect_uris="$OIDC_REDIRECT_URIS" \
+  user_claim=sub \
+  groups_claim=groups \
+  token_policies=default,$READER_ROLE_NAME >/dev/null
+
+###
+# Create OpenBao Identities
+###
+log_info "Create identities..."
+
+# Usage: ensure_group <name> <accessor>
+ensure_group() {
+  local name=$1
+  local accessor=$2
+
+  bao write identity/group  \
+    name="$name" \
+    policies="$name" \
+    type="external" >/dev/null
+
+  group_json=$(bao read -format=json "identity/group/name/$name")
+  group_id=$(echo "$group_json" | jaq -r '.data.id')
+  alias_id=$(echo "$group_json" | jaq -r '.data.alias.id // empty')
+  if [ -n "$alias_id" ]; then
+    bao write identity/group-alias \
+      id="$alias_id" \
+      name="$name" \
+      mount_accessor="$accessor" \
+      canonical_id="$group_id" >/dev/null
+  else
+    bao write identity/group-alias \
+      name="$name" \
+      mount_accessor="$accessor" \
+      canonical_id="$group_id" >/dev/null
+  fi
+  log_notice "Identity \"$name\" as been configured."
+}
+
+# Create identities
+oidc_accessor=$(bao read -field=accessor sys/auth/oidc)
+ensure_group "$OPERATOR_ROLE_NAME" "$oidc_accessor"
+ensure_group "$ADMIN_ROLE_NAME" "$oidc_accessor"

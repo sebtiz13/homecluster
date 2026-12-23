@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Machines configuration",
+  "type": "object",
+  "required": ["base_image", "machines"],
+  "additionalProperties": false,
+  "properties": {
+    "base_image": {
+      "type": "object",
+      "description": "Base image for all VMs",
+      "required": ["url", "filename", "osinfo"],
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "type": "string",
+          "description": "Image url (Need to support cloud-init)"
+        },
+        "filename": {
+          "type": "string",
+          "description": "Filename of the image (for store in pool)"
+        },
+        "osinfo": {
+          "type": "string",
+          "description": "Os info for `virt-install --osinfo`"
+        }
+      }
+    },
+    "machines": {
+      "type": "array",
+      "description": "List of machines configuration",
+      "items": {
+        "type": "object",
+        "required": ["name", "ip", "vcpus", "memory", "boot_disk_size"],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Machine name"
+          },
+          "ip": {
+            "type": "string",
+            "description": "Machine ip"
+          },
+          "vcpus": {
+            "type": "number",
+            "description": "Number of virtual CPU"
+          },
+          "memory": {
+            "type": "number",
+            "description": "Assigned memory (in MiB)"
+          },
+          "boot_disk_size": {
+            "type": "number",
+            "description": "Size of the boot disk (in GiB)"
+          },
+          "disks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["size"],
+              "additionalProperties": false,
+              "properties": {
+                "size": {
+                  "type": "number",
+                  "description": "Size of the disk (in GiB)"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

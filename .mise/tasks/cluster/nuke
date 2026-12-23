@@ -1,19 +1,17 @@
 #!/usr/bin/env bash
 #MISE description="Nuke the cluster"
+#MISE secrets=["DOMAIN_NAME"]
 #MISE depends=["init"]
 #USAGE flag "--host <host>" help="Limit to only specified machine" {
 #USAGE   choices "salamandre" "baku" "all"
 #USAGE   default "all"
 #USAGE }
-#USAGE arg "<environment>" env="ENVIRONMENT" help="Targeted environment" {
-#USAGE   choices "dev" "production"
-#USAGE }
 
 set -euo pipefail
-# shellcheck disable=SC1091
-source "$(dirname "$0")/../_lib.sh"
 
-# Validate and parse arguments
-ENVIRONMENT="${usage_environment?}"
+# shellcheck source=.mise/tasks/_lib.sh
+source "$MISE_PROJECT_ROOT/.mise/tasks/_lib.sh"
 
-run_ansible k3s_nuke "$ENVIRONMENT" "$(limit_flag "${usage_host?}")"
+###
+
+run_ansible setup "${DOMAIN_NAME?}" "$(limit_flag "${usage_host?}")"

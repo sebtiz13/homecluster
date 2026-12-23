@@ -8,7 +8,90 @@
 #USAGE }
 
 set -euo pipefail
-# shellcheck disable=SC1091
-source "$(dirname "$0")/../_lib.sh"
 
-run_ansible vms_destroy dev "--ask-become-pass $(limit_flag "${usage_host:-}")"
+# shellcheck source=.mise/tasks/_lib.sh
+source "$MISE_PROJECT_ROOT/.mise/tasks/_lib.sh"
+
+# Variables
+NETWORK_DEFINITION="$MISE_PROJECT_ROOT/.mise/assets/vms/network.xml"
+NETWORK_NAME=$(jaq --from xml -r '.. | select(.t? == "name") | .c[]' "$NETWORK_DEFINITION")
+
+POOL_DEFINITION="$MISE_PROJECT_ROOT/.mise/assets/vms/pool.xml"
+POOL_NAME=$(jaq --from xml -r '.. | select(.t? == "name") | .c[]' "$POOL_DEFINITION")
+POOL_DIR=$(jaq --from xml -r '.. | select(.t? == "path") | .c[]' "$POOL_DEFINITION")
+
+CONFIG="$MISE_PROJECT_ROOT/.mise/assets/vms/_machines.yaml"
+BASE_IMAGE="$POOL_DIR/$(jaq -r '.base_image.filename' "$CONFIG")"
+# End variables
+
+LIMIT=${usage_host:-all}
+
+unset NETWORK_DEFINITION POOL_DEFINITION
+
+###
+
+###
+# Destroy matching VMs
+###
+jaq -c '.machines[]' "$CONFIG" | while IFS= read -r vm; do
+  vm_name=$(jaq -r '.name' <<< "$vm")
+
+  if [[ "$LIMIT" != "all" && "$vm_name" != "$LIMIT" ]]; then
+    continue
+  fi
+
+  if grep -qx "$vm_name" <(virsh list --all --name); then
+    log_info "Destroying VM \"$vm_name\"..."
+
+    # Force stop if running
+    if grep -qx "$vm_name" <(virsh list --name); then
+      virsh destroy "$vm_name"
+    else
+      log_notice "VM \"$vm_name\" is already stopped"
+    fi
+
+    # Undefine VM (include --nvram if using UEFI)
+    virsh undefine "$vm_name" --nvram 2>/dev/null || virsh undefine "$vm_name"
+
+    # Delete boot disk
+    sudo rm -f "${POOL_DIR}/${vm_name}.qcow2"
+
+    # Delete extra disks (1-based index: vm-1.qcow2, vm-2.qcow2, ...)
+    disk_count=$(jaq -r '.disks // [] | length' <<< "$vm")
+    for ((i = 1; i <= disk_count; i++)); do
+      sudo rm -f "${POOL_DIR}/${vm_name}-${i}.qcow2"
+    done
+  fi
+done
+
+###
+# Destroy network and storage pool ONLY if no VMs remain
+###
+remaining_vms=$(virsh list --all --name | grep -cve '^\s*$' || true)
+
+if [[ "$remaining_vms" -eq 0 ]]; then
+  log_info "No VMs remaining. Cleaning up base image, network, and pool..."
+
+  # Delete base image
+  sudo rm -f "${BASE_IMAGE}"
+
+  # Stop & remove network
+  if grep -qx "$NETWORK_NAME" <(virsh net-list --name); then
+    virsh net-destroy "$NETWORK_NAME"
+  else
+    log_notice "Network \"$NETWORK_NAME\" is already stopped."
+  fi
+  if grep -qx "$NETWORK_NAME" <(virsh net-list --all --name); then
+    virsh net-undefine "$NETWORK_NAME"
+  fi
+
+  # Stop & remove storage pool
+  if grep -qx "$POOL_NAME" <(virsh pool-list --name); then
+    virsh pool-destroy "$POOL_NAME"
+  else
+    log_notice "Pool \"$POOL_NAME\" is already stopped."
+  fi
+  if grep -qx "$POOL_NAME" <(virsh pool-list --all --name); then
+    virsh pool-undefine "$POOL_NAME"
+  fi
+fi

@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+#MISE description="Create new OIDC for an specific application"
+#MISE secrets=["DOMAIN_NAME"]
+#USAGE arg "<application>" help="Wanted application" {
+#USAGE   choices "openbao" "nextcloud" "forgejo" "litellm" "openwebui" "grafana"
+#USAGE }
+#USAGE flag "-f --force" help="Regenerate secret"
+
+set -euo pipefail
+
+# shellcheck source=.mise/tasks/_lib.sh
+source "$MISE_PROJECT_ROOT/.mise/tasks/_lib.sh"
+# shellcheck source=.mise/tasks/_zitadel.sh
+source "$MISE_PROJECT_ROOT/.mise/tasks/_zitadel.sh"
+# shellcheck source=.mise/tasks/_openbao.sh
+source "$MISE_PROJECT_ROOT/.mise/tasks/_openbao.sh"
+
+FORCE="${usage_force:-false}"
+
+# Login to Zitadel and OpenBao
+zitadel_login "${DOMAIN_NAME?}"
+bao_login "${DOMAIN_NAME?}"
+
+###
+
+###
+# Retrieve application data
+###
+if ! application=$(get_application "${usage_application?}" "${DOMAIN_NAME?}"); then
+  log_error "Application \"${usage_application?}\" doesn't exist."
+  exit 1
+fi
+if ! jaq -e '.oidc != null' <<< "$application" >/dev/null 2>&1; then
+  log_error "Application \"${usage_application?}\" haven't any oidc configuration."
+  exit 1
+fi
+
+###
+# Zitadel creation
+###
+log_info "Create zitadel application..."
+app_name=$(jaq -r '.oidc.name' <<< "$application")
+project_name=$(jaq -r '.oidc.project' <<< "$application")
+project_id=$(zitadel_get_project_id "$project_name")
+
+oidc_config=$(jaq -n --argjson cfg "$application" '{
+  redirectUris: ($cfg.oidc.redirect_uris // []),
+  responseTypes: ($cfg.oidc.response_types // ["OIDC_RESPONSE_TYPE_CODE"]),
+  grantTypes: ($cfg.oidc.grant_types // ["OIDC_GRANT_TYPE_AUTHORIZATION_CODE"]),
+  authMethodType: ($cfg.oidc.auth_method_type // "OIDC_AUTH_METHOD_TYPE_BASIC"),
+  postLogoutRedirectUris: ($cfg.oidc.post_logout_redirect_uris // []),
+  additionalOrigins: ($cfg.oidc.additional_origins // []),
+  idTokenRoleAssertion: true,
+  idTokenUserinfoAssertion: true
+}')
+
+list_payload=$(jaq -n --arg pid "$project_id" --arg name "$app_name" '{
+  pagination: {limit: 1},
+  filters: [
+    {projectIdFilter: {projectId: $pid}},
+    {nameFilter: {name: $name, method: "TEXT_QUERY_METHOD_EQUALS"}}
+  ]
+}')
+list_res=$(zitadel_api POST /zitadel.application.v2.ApplicationService/ListApplications "$list_payload")
+app_id=$(jaq -r '.applications[0].applicationId // empty' <<< "$list_res")
+
+if [ -z "$app_id" ]; then
+  # Create new application
+  create_payload=$(jaq -n \
+      --arg pid "$project_id" \
+      --arg name "$app_name" \
+      --argjson oidc "$oidc_config" \
+      '{projectId: $pid, name: $name, oidcConfiguration: $oidc}')
+  create_res=$(zitadel_api POST /zitadel.application.v2.ApplicationService/CreateApplication "$create_payload")
+
+  client_id=$(jaq -r '.oidcConfiguration.clientId' <<< "$create_res")
+  client_secret=$(jaq -r '.oidcConfiguration.clientSecret' <<< "$create_res")
+
+  log_notice "Application \"$app_name\" as been created in project \"$project_name\"."
+elif [ "$FORCE" = "true" ]; then
+  client_id=$(jaq -r '.applications[0].oidcConfiguration.clientId' <<< "$list_res")
+
+  # Update application
+  update_payload=$(jaq -n \
+      --arg pid "$project_id" \
+      --arg aid "$app_id" \
+      --arg name "$app_name" \
+      --argjson oidc "$oidc_config" \
+      '{projectId: $pid, applicationId: $aid, name: $name, oidcConfiguration: $oidc}')
+  zitadel_api POST /zitadel.application.v2.ApplicationService/UpdateApplication "$update_payload" >/dev/null
+
+  # Refresh secret
+  secret_payload=$(jaq -n --arg pid "$project_id" --arg aid "$app_id" '{projectId: $pid, applicationId: $aid}')
+  secret_res=$(zitadel_api POST /zitadel.application.v2.ApplicationService/GenerateClientSecret "$secret_payload")
+  client_secret=$(jaq -r '.clientSecret' <<< "$secret_res")
+
+  log_notice "Application \"$app_name\" as been updated in project \"$project_name\"."
+else
+  log_notice "Application \"$app_name\" already exist. Skip."
+  exit 0
+fi
+
+###
+# Store in OpenBao
+###
+log_info "Store in OpenBao..."
+name=$(jaq -r '.name' <<< "$application")
+cluster=$(jaq -r '.cluster' <<< "$application")
+
+bao kv put -mount="$cluster" "$name/oidc" \
+    clientID="$client_id" \
+    clientSecret="$client_secret" >/dev/null
+log_notice "Secret \"$name/oidc\" as been created/updated."

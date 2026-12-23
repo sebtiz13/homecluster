@@ -22,10 +22,13 @@ Deep dive :
 You can manually create an custom backup at anytime with following commands :
 
 ```sh
-mise run backup:create [--full] <environment>
+mise run backup:create [--global-kubeconfig] [-f, --full]
 ```
 
-> `--full` forces a full backup, ignoring incremental logic.
+> **Flags:**
+>
+> - `--global-kubeconfig`: Use global kubeconfig.
+> - `-f, --full`: Force an full backup, ignore incremental logic.
 
 ## Restore
 

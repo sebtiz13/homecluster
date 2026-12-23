@@ -1,0 +1,9 @@
+<pool type="dir">
+  <name>sebtiz13</name>
+  <target>
+    <path>/var/lib/libvirt/images/sebtiz13</path>
+    <permissions>
+      <mode>0711</mode>
+    </permissions>
+  </target>
+</pool>
