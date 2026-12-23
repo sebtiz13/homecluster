@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #MISE hide=true
 APPLICATIONS_FILE="$MISE_PROJECT_ROOT/.mise/assets/applications.yaml"
+FNOX_FILE=fnox.local.toml
 
 # Build --limit flag if host is defined
 # Usage: limit_flag [hostname]
@@ -211,10 +212,19 @@ wait_pod() {
 ###
 
 fnox_set() {
-  fnox set -c fnox.local.toml -P "$APP_ENV" "$@"
+  fnox set -c "$FNOX_FILE" -P "$APP_ENV" "$@"
 }
+
 fnox_get() {
-  fnox get -c fnox.local.toml -P "$APP_ENV" "$@"
+  fnox get -c "$FNOX_FILE" -P "$APP_ENV" "$@"
+}
+
+fnox_ensure_init() {
+  if [ ! -f "$MISE_PROJECT_ROOT/$FNOX_FILE" ]; then
+    echo "----------------------------------------"
+    fnox init -c "$FNOX_FILE"
+    echo -e "----------------------------------------\n"
+  fi
 }
 
 ###
