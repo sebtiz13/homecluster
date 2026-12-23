@@ -4,13 +4,13 @@
 
 set -euo pipefail
 
-# shellcheck source=.mise/tasks/_lib.sh
-source "$MISE_PROJECT_ROOT/.mise/tasks/_lib.sh"
-# shellcheck source=.mise/tasks/_zitadel.sh
-source "$MISE_PROJECT_ROOT/.mise/tasks/_zitadel.sh"
+# shellcheck source=scripts/lib/helpers.sh
+source "$MISE_PROJECT_ROOT/scripts/lib/helpers.sh"
+# shellcheck source=scripts/lib/zitadel.sh
+source "$MISE_PROJECT_ROOT/scripts/lib/zitadel.sh"
 
 # Variables
-APP_INFO=$(get_application zitadel "${DOMAIN_NAME?}")
+APP_INFO=$(get_application zitadel)
 APP_HOST=$(jaq -r .host <<< "$APP_INFO")
 
 GROUPS_CLAIM_SCRIPT="$MISE_PROJECT_ROOT/.mise/assets/zitadel/actions/groupsClaim.js"
@@ -28,7 +28,7 @@ until [ "$(curl -s -o /dev/null -w '%{http_code}' "https://${APP_HOST}/debug/rea
   sleep 2
 done
 
-zitadel_login "${DOMAIN_NAME?}"
+zitadel_login
 
 ZITADEL_ORGANIZATION=$(zitadel_api POST /v2/organizations/_search '{"query":{"limit":1}}' \
     | jaq -r '.result[0].id') || {

@@ -1,15 +1,11 @@
 #!/usr/bin/env bash
-#MISE hide=true
-
-# shellcheck source=.mise/tasks/_lib.sh
-source "$MISE_PROJECT_ROOT/.mise/tasks/_lib.sh"
+# shellcheck source=scripts/lib/helpers.sh
+source "$MISE_PROJECT_ROOT/scripts/lib/helpers.sh"
 
 # Export `BAO_ADDR` and `BAO_TOKEN` to use `bao` command
-# Usage: bao_login <domain_name>
+# Usage: bao_login
 bao_login() {
-  local domain_name=$1
-
-  BAO_ADDR=https://$(get_application_host openbao "$domain_name")
+  BAO_ADDR=https://$(get_application_host openbao "${DOMAIN_NAME:?}")
   BAO_TOKEN=$(fnox_get OPENBAO_TOKEN) || {
     log_error "OPENBAO_TOKEN not found in fnox"
     exit 1

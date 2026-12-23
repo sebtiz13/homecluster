@@ -1,15 +1,12 @@
 #!/usr/bin/env bash
-#MISE hide=true
-
-# shellcheck source=.mise/tasks/_lib.sh
-source "$MISE_PROJECT_ROOT/.mise/tasks/_lib.sh"
+# shellcheck source=scripts/lib/helpers.sh
+source "$MISE_PROJECT_ROOT/scripts/lib/helpers.sh"
 
 # Export `ZITADEL_ADDR` and `ZITADEL_TOKEN` to use `zitadel_` functions
-# Usage: zitadel_login <domain_name>
+# Usage: zitadel_login
 zitadel_login() {
-  local domain_name=$1
   local app_info app_cluster app_namespace secret
-  app_info=$(get_application zitadel "$domain_name")
+  app_info=$(get_application zitadel)
   app_cluster=$(jaq -r .cluster <<< "$app_info")
   app_namespace=$(jaq -r .namespace <<< "$app_info")
   secret=$(jaq -r .token_secret <<< "$app_info")
@@ -36,8 +33,8 @@ zitadel_api() {
   local args=(
     -sSk --connect-timeout 5 --max-time 10
     -w "\n%{http_code}"
-    -X "${method}" "${ZITADEL_ADDR}${path}"
-    -H "Authorization: Bearer ${ZITADEL_TOKEN}"
+    -X "${method}" "${ZITADEL_ADDR:?}${path}"
+    -H "Authorization: Bearer ${ZITADEL_TOKEN:?}"
     -H "Connect-Protocol-Version: 1"
     -H "Content-Type: application/json"
   )

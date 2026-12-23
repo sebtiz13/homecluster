@@ -5,15 +5,15 @@
 
 set -euo pipefail
 
-# shellcheck source=.mise/tasks/_lib.sh
-source "$MISE_PROJECT_ROOT/.mise/tasks/_lib.sh"
-# shellcheck source=.mise/tasks/_openbao.sh
-source "$MISE_PROJECT_ROOT/.mise/tasks/_openbao.sh"
+# shellcheck source=scripts/lib/helpers.sh
+source "$MISE_PROJECT_ROOT/scripts/lib/helpers.sh"
+# shellcheck source=scripts/lib/openbao.sh
+source "$MISE_PROJECT_ROOT/scripts/lib/openbao.sh"
 
 check_kubeconfig
 
 # Variables
-APP_INFO=$(get_application openbao "${DOMAIN_NAME?}")
+APP_INFO=$(get_application openbao)
 APP_CLUSTER=$(jaq -r .cluster <<< "$APP_INFO")
 APP_NAMESPACE=$(jaq -r .namespace <<< "$APP_INFO")
 BAO_ADDR=https://$(jaq -r .host <<< "$APP_INFO")

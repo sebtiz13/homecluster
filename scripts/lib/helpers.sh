@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
-#MISE hide=true
 APPLICATIONS_FILE="$MISE_PROJECT_ROOT/.mise/assets/applications.yaml"
 FNOX_FILE=fnox.local.toml
+
+# Prevent loaded multiple time
+[[ -n "${_HELPERS_LOADED:-}" ]] && return 0
+_HELPERS_LOADED=1
 
 # Build --limit flag if host is defined
 # Usage: limit_flag [hostname]
@@ -13,11 +16,10 @@ limit_flag() {
 }
 
 # Run ansible playbook
-# Usage: run_ansible <step> <domain_name> [rest...]
+# Usage: run_ansible <step> [rest...]
 run_ansible() {
   local step=$1
-  local domain_name=$2
-  local raw_rest=${3-}
+  local raw_rest=${2-}
   local rest environment
 
   if [ "$APP_ENV" == "prod" ]; then
@@ -28,7 +30,7 @@ run_ansible() {
 
   # Handle rest arg
   IFS=" " read -r -a rest <<< "$raw_rest"
-  rest+=(--extra-vars "root_domain=$domain_name")
+  rest+=(--extra-vars "root_domain=${DOMAIN_NAME:?}")
 
   cd "$ANSIBLE_DIR" && ansible-playbook --inventory "inventories/$environment" "${rest[@]}" "$step.yaml"
   cd ~- || return
@@ -96,19 +98,17 @@ log_error() {
 ###
 
 # Retrieve the full JSON configuration of an application
-# Usage: get_application <application> <domain_name>
+# Usage: get_application <application>
 # Add `name` field, builds the `host` field (<subdomain>.<domain_name>) and
 # replaces every `$HOST` occurrence in `get_fields.*`, `oidc.redirect_uris[*]`
 # and `oidc.post_logout_redirect_uris[*]`
 get_application() {
-  if [[ $# -ne 2 || -z ${1:-} || -z ${2:-} ]]; then
-      printf 'Usage : get_application <application> <domain_name>\n' >&2
+  if [[ $# -ne 1 || -z ${1:-} ]]; then
+      printf 'Usage : get_application <application>\n' >&2
       return 2
   fi
 
-  local application domain_name
-  application="$1"
-  domain_name="$2"
+  local application="$1"
 
   if ! jaq -e --arg app "$application" \
     '.applications[$app] != null' "$APPLICATIONS_FILE" >/dev/null; then
@@ -116,7 +116,7 @@ get_application() {
     return 1
   fi
 
-  jaq -e --arg app "$application" --arg domain "$domain_name" '
+  jaq -e --arg app "$application" --arg domain "${DOMAIN_NAME:?}" '
     .applications[$app]
     | .name = $app
     | (if (.subdomain // "") != "" then .subdomain + "." + $domain else $domain end) as $host
@@ -134,16 +134,14 @@ get_application() {
 }
 
 # Retrieve application host (<subdomain>.<domain_name>)
-# Usage: get_application_host <application> <domain_name>
+# Usage: get_application_host <application>
 get_application_host() {
-  if [[ $# -ne 2 || -z ${1:-} || -z ${2:-} ]]; then
-      printf 'Usage : get_application_host <application> <domain_name>\n' >&2
+  if [[ $# -ne 1 || -z ${1:-} ]]; then
+      printf 'Usage : get_application_host <application>\n' >&2
       return 2
   fi
 
-  local application domain_name
-  application="$1"
-  domain_name="$2"
+  local application="$1"
 
   if ! jaq -e --arg app "$application" \
     '.applications[$app] != null' "$APPLICATIONS_FILE" >/dev/null; then
@@ -151,7 +149,7 @@ get_application_host() {
     return 1
   fi
 
-  jaq -r --arg app "$application" --arg domain "$domain_name" '
+  jaq -r --arg app "$application" --arg domain "${DOMAIN_NAME:?}" '
       .applications[$app]
       | if (.subdomain // "") != "" then .subdomain + "." + $domain else $domain end
     ' "$APPLICATIONS_FILE"

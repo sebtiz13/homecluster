@@ -4,13 +4,13 @@
 
 set -euo pipefail
 
-# shellcheck source=.mise/tasks/_lib.sh
-source "$MISE_PROJECT_ROOT/.mise/tasks/_lib.sh"
-# shellcheck source=.mise/tasks/_openbao.sh
-source "$MISE_PROJECT_ROOT/.mise/tasks/_openbao.sh"
+# shellcheck source=scripts/lib/helpers.sh
+source "$MISE_PROJECT_ROOT/scripts/lib/helpers.sh"
+# shellcheck source=scripts/lib/openbao.sh
+source "$MISE_PROJECT_ROOT/scripts/lib/openbao.sh"
 
 # Variables
-APP_INFO=$(get_application forgejo "${DOMAIN_NAME?}")
+APP_INFO=$(get_application forgejo)
 APP_NAME=$(jaq -r '.name' <<< "$APP_INFO")
 APP_NAMESPACE=$(jaq -r '.namespace' <<< "$APP_INFO")
 APP_CLUSTER=$(jaq -r '.cluster' <<< "$APP_INFO")
@@ -19,7 +19,7 @@ POD_LABEL=app=forgejo
 # End variables
 
 check_kubeconfig
-bao_login "${DOMAIN_NAME?}"
+bao_login
 
 ###
 

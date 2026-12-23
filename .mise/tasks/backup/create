@@ -7,8 +7,8 @@
 
 set -euo pipefail
 
-# shellcheck source=.mise/tasks/_lib.sh
-source "$MISE_PROJECT_ROOT/.mise/tasks/_lib.sh"
+# shellcheck source=scripts/lib/helpers.sh
+source "$MISE_PROJECT_ROOT/scripts/lib/helpers.sh"
 
 # Variables
 CONTEXT=salamandre

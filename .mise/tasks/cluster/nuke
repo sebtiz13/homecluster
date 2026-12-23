@@ -9,9 +9,9 @@
 
 set -euo pipefail
 
-# shellcheck source=.mise/tasks/_lib.sh
-source "$MISE_PROJECT_ROOT/.mise/tasks/_lib.sh"
+# shellcheck source=scripts/lib/helpers.sh
+source "$MISE_PROJECT_ROOT/scripts/lib/helpers.sh"
 
 ###
 
-run_ansible k3s_nuke "${DOMAIN_NAME?}" "$(limit_flag "${usage_host?}")"
+run_ansible k3s_nuke "$(limit_flag "${usage_host?}")"

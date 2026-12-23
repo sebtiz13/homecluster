@@ -7,8 +7,8 @@
 
 set -euo pipefail
 
-# shellcheck source=.mise/tasks/_lib.sh
-source "$MISE_PROJECT_ROOT/.mise/tasks/_lib.sh"
+# shellcheck source=scripts/lib/helpers.sh
+source "$MISE_PROJECT_ROOT/scripts/lib/helpers.sh"
 
 check_kubeconfig
 
@@ -22,7 +22,7 @@ BASE_MANIFESTS_FOLDER="$MISE_PROJECT_ROOT/kubernetes/base/"
 FLUX_MANIFEST="$BASE_MANIFESTS_FOLDER/common/flux-system/gotk-components.yaml"
 
 GIT_BRANCH=$(git rev-parse --abbrev-ref HEAD) || echo "main"
-OIDC_ISSUER_HOST=$(jaq -r '.host' <<< "$(get_application zitadel "${DOMAIN_NAME?}")")
+OIDC_ISSUER_HOST=$(jaq -r '.host' <<< "$(get_application zitadel)")
 SALAMANDRE_DOMAIN_NAME="salamandre.${DOMAIN_NAME?}"
 BAKU_DOMAIN_NAME="baku.${DOMAIN_NAME?}"
 
