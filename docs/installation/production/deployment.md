@@ -9,7 +9,7 @@ For the full list of available commands, see the [commands reference](../../refe
 Deploy cluster:
 
 ```sh
-mise run cluster:deploy production <domain>
+mise -P prod run cluster:deploy
 ```
 
 ## Step by step
