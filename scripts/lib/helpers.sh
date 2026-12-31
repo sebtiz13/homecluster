@@ -57,6 +57,18 @@ contains_element() {
   return 1
 }
 
+# Wait until command
+# Usage: wait_until <timeout_sec> <cmd> [args...]
+wait_until() {
+  local deadline=$(( SECONDS + $1 ))
+  shift
+
+  until "$@"; do
+    (( SECONDS >= deadline )) && return 1
+    sleep 2
+  done
+}
+
 # Generate an password like "pwgen -cnysB -r "'\"\`{}\\|""
 # Usage: gen_password [length]
 gen_password() {
@@ -228,6 +240,53 @@ fnox_ensure_init() {
 ###
 # VM
 ###
+# Check if resource exists
+# Usage: _virsh_in_list <vm|net|pool> <name> [...args]
+_virsh_in_list() {
+  local type="$1" name="$2"
+  shift 2
+  local cmd="list"
+  [[ "$type" != "vm" ]] && cmd="${type}-list"
+
+  grep -qx "$name" <(virsh "$cmd" --name "$@")
+}
+
+# Check if resource is active
+# Usage: virsh_active <vm|net|pool> <name>
+virsh_active() { _virsh_in_list "$1" "$2"; }
+# Check if resource is defined
+# Usage: virsh_defined <vm|net|pool> <name>
+virsh_defined() { _virsh_in_list "$1" "$2" --all; }
+
+# Start an resource
+# Usage: virsh_start <vm|net|pool> <name> [label]
+virsh_start() {
+  local type="$1" name="$2" label="${3:-$1}"
+
+  if ! virsh_active "$type" "$name"; then
+    local cmd="start"
+    [[ "$type" != "vm" ]] && cmd="${type}-start"
+
+    echo "Starting $label $name..."
+    virsh "$cmd" "$name"
+  else
+    log_notice "$label \"$name\" is already started."
+  fi
+}
+# Stop an resource
+# Usage: virsh_stop <vm|net|pool> <name> [label]
+virsh_stop() {
+  local type="$1" name="$2" label="${3:-$1}"
+
+  if virsh_active "$type" "$name"; then
+    local cmd="destroy"
+    [[ "$type" != "vm" ]] && cmd="${type}-destroy"
+
+    virsh "$cmd" "$name"
+  else
+    log_notice "$label \"$name\" is already stopped."
+  fi
+}
 
 get_vm_state() {
   local vm="$1"

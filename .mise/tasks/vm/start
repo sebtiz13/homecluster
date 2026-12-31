@@ -24,58 +24,53 @@ fi
 
 ###
 
-# Start libvirt
-echo "Ensure libvirt is running"
-systemctl is-active --quiet libvirtd || sudo systemctl start libvirtd
-systemctl is-active --quiet virtlogd || sudo systemctl start virtlogd
-
-start_network() {
-  local net="$1"
-  local state
-
-  state="$(virsh net-info --network "$net" 2>/dev/null | awk -F': *' '/^Active:/ {print $2}')"
-  if [[ "$state" == "yes" ]]; then
-    echo "Network $net already active"
-  else
-    echo "Starting network $net..."
-    virsh net-start --network "$net"
-  fi
-}
-
+# Usage: start_vm <name>
 start_vm() {
-  local vm="$1"
+  local name="$1"
   local state
 
-  state="$(get_vm_state "$vm")"
+  state="$(get_vm_state "$name")"
   case "$state" in
     running)
-      echo "VM $vm already running"
+      echo "VM $name already running"
     ;;
     "shut off")
-      echo "Starting VM $vm..."
-      virsh start "$vm"
+      echo "Starting VM $name..."
+      virsh start "$name"
     ;;
     paused)
-      echo "Resuming VM $vm..."
-      virsh resume "$vm"
+      echo "Resuming VM $name..."
+      virsh resume "$name"
       ;;
     pmsuspended)
-      echo "Waking up VM $vm..."
-      virsh dompmwakeup "$vm"
+      echo "Waking up VM $name..."
+      virsh dompmwakeup "$name"
     ;;
     "in shutdown")
-      echo "VM $vm is shutting down, not starting it now" >&2
+      echo "VM $name is shutting down, not starting it now" >&2
     ;;
     *)
-      echo "VM $vm in unexpected state: $state" >&2
+      echo "VM $name in unexpected state: $state" >&2
     ;;
   esac
 }
 
-# Start network
-start_network "$NETWORK"
+###
+# Start libvirt
+###
+echo "Ensure libvirt is running"
+for svc in libvirtd virtlogd; do
+  systemctl is-active --quiet "$svc" || sudo systemctl start "$svc"
+done
 
+##
+# Start network
+###
+virsh_start net "$NETWORK" "Network"
+
+###
 # Start machine
+###
 for host in "${HOSTS[@]}"; do
   start_vm "$host"
 done

@@ -34,10 +34,12 @@ POOL_DIR=${VM_POOL_DIR?}
 
 BASE_IMAGE="$POOL_DIR/$BASE_IMAGE_NAME"
 
+ssh_key=$(fnox_get VM_SSH_KEY)
+
 ###
 
 # Check if ssh key exist
-if ! fnox_get VM_SSH_KEY >/dev/null 2>&1; then
+if [ -z "$ssh_key" ]; then
   log_error "Could not found ssh key, please run \"mise run credentials:init\""
 fi
 
@@ -60,21 +62,17 @@ fi
 # Ensure network if ready
 ###
 # Ensure is exist
-if ! grep -qx "$NETWORK_NAME" < <(virsh net-list --all --name); then
+if ! virsh_defined net "$NETWORK_NAME"; then
   virsh net-define "$NETWORK_DEFINITION"
 fi
 # Ensure is started
-if ! grep -qx "$NETWORK_NAME" < <(virsh net-list --name); then
-  virsh net-start "$NETWORK_NAME"
-else
-  log_notice "Network \"$NETWORK_NAME\" is already started."
-fi
+virsh_start net "$POOL_NAME" "Network"
 
 ###
 # Ensure pool if ready
 ###
 # Ensure is exist
-if ! grep -qx "$POOL_NAME" < <(virsh pool-list --all --name); then
+if ! virsh_defined pool "$POOL_NAME"; then
   # Define folder on xml
   POOL_DEFINITION=$(jaq --from xml --to xml --arg p "$POOL_DIR" \
     '(.. | select(.t? == "path") | .c) = [$p]' \
@@ -87,11 +85,7 @@ if ! grep -qx "$POOL_NAME" < <(virsh pool-list --all --name); then
   virsh pool-build "$POOL_NAME"
 fi
 # Ensure is started
-if ! grep -qx "$POOL_NAME" < <(virsh pool-list --name); then
-  virsh pool-start "$POOL_NAME"
-else
-  log_notice "Pool \"$POOL_NAME\" is already started."
-fi
+virsh_start pool "$POOL_NAME" "Pool"
 
 ###
 # Download VM image
@@ -112,67 +106,59 @@ fi
 ###
 # Provisioning VM
 ###
-jaq -c '.machines[]' "$CONFIG" | while IFS= read -r vm; do
-  vm_name=$(jaq -r '.name' <<< "$vm")
 
-  # Skip if a specific host was chosen and doesn't match
-  if [[ "$LIMIT" != "all" && "$vm_name" != "$LIMIT" ]]; then
-    continue
+# Render cloud-init template
+render_cloudinit() {
+  local tpl="$1" out="$2"
+  shift 2
+  jaq -rn --rawfile tpl "$tpl" "$@" \
+    '$tpl | gsub("\\$VM_NAME"; $name) | gsub("\\$NIC_ADDRESS"; $ip) | gsub("\\$TZ"; $tz) | gsub("\\$SSH_KEY"; $key)' \
+    > "$out"
+}
+
+while IFS=$'\t' read -r vm_name vcpus ram_mb nic_address boot_size extra_disks; do
+  if ! virsh_defined vm "$vm_name" true; then
+    log_info "Creating VM: $vm_name"
+
+    # Build disk arguments
+    disk_args=(--disk "pool=${POOL_NAME},size=${boot_size},backing_store=${BASE_IMAGE},device=disk,bus=virtio")
+    for d_size in $extra_disks; do
+      disk_args+=(--disk "pool=${POOL_NAME},size=${d_size},device=disk,bus=virtio")
+    done
+
+    # Generate cloud-init files in temp dir
+    tmpdir=$(mktemp -d -t vms.XXXXXX)
+    chmod 0755 "$tmpdir"
+    ci_args=(--arg name "$vm_name" --arg ip "$nic_address" --arg tz "$TZ" --arg key "$ssh_key")
+    render_cloudinit "$CLOUDINIT_META"    "${tmpdir}/meta-data"      "${ci_args[@]}"
+    render_cloudinit "$CLOUDINIT_NETWORK" "${tmpdir}/network-config" "${ci_args[@]}"
+    render_cloudinit "$CLOUDINIT_USER"    "${tmpdir}/user-data"      "${ci_args[@]}"
+    chmod 0440 "${tmpdir}"/*
+
+    sudo virt-install \
+      --name "$vm_name" \
+      --vcpus "$vcpus" --memory "$ram_mb" \
+      --osinfo "$IMAGE_OSINFO" \
+      --import \
+      --virt-type kvm \
+      "${disk_args[@]}" \
+      --network "network=${NETWORK_NAME},model=virtio" \
+      --cloud-init "meta-data='${tmpdir}/meta-data',network-config='${tmpdir}/network-config',user-data='${tmpdir}/user-data',disable=on" \
+      --graphics none \
+      --console pty,target_type=serial \
+      --noautoconsole
+
+    rm -rf "$tmpdir"
   fi
 
-  if ! grep -qx "$vm_name" <(virsh list --all --name); then
-      log_info "Creating VM: $vm_name"
-      vcpus=$(jaq -r '.vcpus' <<< "$vm")
-      ram_mb=$(jaq -r '.memory' <<< "$vm")
-      nic_address=$(jaq -r '.ip' <<< "$vm")
-      boot_size=$(jaq -r '.boot_disk_size' <<< "$vm")
+  # Ensure VM is running
+  virsh_start vm "$vm_name"
+done < <(
+  jaq -r --arg limit "$LIMIT" '
+    .machines[]
+    | select($limit == "all" or .name == $limit)
 
-      # Build disk arguments
-      disk_args=(
-        --disk "pool=${POOL_NAME},size=${boot_size},backing_store=${BASE_IMAGE},device=disk,bus=virtio"
-      )
-      while IFS= read -r d_size; do
-        [[ -n "$d_size" ]] && disk_args+=(--disk "pool=${POOL_NAME},size=${d_size},device=disk,bus=virtio")
-      done < <(jaq -r '.disks[]?.size // empty' <<< "$vm")
-
-      # Generate cloud-init files in temp dir
-      tmpdir=$(mktemp -d -t vms.XXXXXX)
-      chmod 0755 "$tmpdir"
-      jaq -rn --rawfile tpl "$CLOUDINIT_META" \
-          --arg name "$vm_name" \
-          '$tpl | gsub("\\$VM_NAME"; $name)' \
-          > "${tmpdir}/meta-data"
-      jaq -rn --rawfile tpl "$CLOUDINIT_NETWORK" \
-          --arg ip "$nic_address" \
-          '$tpl | gsub("\\$NIC_ADDRESS"; $ip)' \
-          > "${tmpdir}/network-config"
-      jaq -rn --rawfile tpl "$CLOUDINIT_USER" \
-          --arg name "$vm_name" --arg tz "$TZ" --arg key "$(fnox_get VM_SSH_KEY)" \
-          '$tpl | gsub("\\$VM_NAME"; $name) | gsub("\\$TZ"; $tz) | gsub("\\$SSH_KEY"; $key)' \
-          > "${tmpdir}/user-data"
-      chmod 0440 "${tmpdir}"/*
-
-      sudo virt-install \
-        --name "$vm_name" \
-        --vcpus "$vcpus" --memory "$ram_mb" \
-        --osinfo "$IMAGE_OSINFO" \
-        --import \
-        --virt-type kvm \
-        "${disk_args[@]}" \
-        --network "network=${NETWORK_NAME},model=virtio" \
-        --cloud-init "meta-data='${tmpdir}/meta-data',network-config='${tmpdir}/network-config',user-data='${tmpdir}/user-data',disable=on" \
-        --graphics none \
-        --console pty,target_type=serial \
-        --noautoconsole
-
-      rm -rf "$tmpdir"
-    fi
-
-    # Ensure VM is running
-    if ! grep -qx "$vm_name" <(virsh list --name); then
-      log_info "Starting VM: $vm_name"
-      virsh start "$vm_name"
-    else
-      log_notice "VM \"$vm_name\" is already running."
-    fi
-done
+    | [.name, .vcpus, .memory, .ip, .boot_disk_size, ([.disks[]?.size] | join(" "))]
+    | @tsv
+  ' "$CONFIG"
+)

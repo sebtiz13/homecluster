@@ -23,87 +23,52 @@ fi
 
 ###
 
-stop_network() {
-  local net="$1"
-  local state
-
-  state="$(virsh net-info --network "$net" 2>/dev/null | awk -F': *' '/^Active:/ {print $2}')"
-  if [[ "$state" == "yes" ]]; then
-    echo "Stopping network $net..."
-    virsh net-destroy --network "$net"
-  else
-    echo "Network $net already inactive"
-  fi
-}
-
+# Usage: shutdown_vm <name>
 shutdown_vm() {
-  local vm="$1"
+  local name="$1"
   local state
 
-  state="$(get_vm_state "$vm")"
+  state="$(get_vm_state "$name")"
   case "$state" in
     running)
-      echo "Shutting down VM $vm..."
-      virsh shutdown "$vm"
+      echo "Shutting down VM $name..."
+      virsh shutdown "$name"
     ;;
     paused|pmsuspended)
-      echo "VM $vm is $state, resuming before shutdown..."
-      virsh resume "$vm"
-      virsh shutdown "$vm"
+      echo "VM $name is $state, resuming before shutdown..."
+      virsh resume "$name"
+      virsh shutdown "$name"
     ;;
     "in shutdown")
-      echo "VM $vm is already shutting down..."
+      echo "VM $name is already shutting down..."
     ;;
     "shut off")
-      echo "VM $vm already stopped"
+      echo "VM $name already stopped"
     ;;
     *)
-      echo "VM $vm in unexpected state: $state" >&2
+      echo "VM $name in unexpected state: $state" >&2
     ;;
   esac
 }
 
-wait_for_vm_shutdown() {
-  local vm="$1"
-  local timeout="${2:-60}"
-  local elapsed=0
-  local state
+virsh_inactive() { ! virsh_active "$1" "$2"; }
 
-  while (( elapsed < timeout )); do
-    state="$(get_vm_state "$vm")"
-    [[ "$state" == "shut off" || "$state" == "not-found" ]] && return 0
-    sleep 2
-    ((elapsed+=2))
-  done
-
-  return 1
-}
-
-all_vms_stopped() {
-  local vm
-  local state
-
-  for vm in "${ALL_HOSTS[@]}"; do
-    state="$(get_vm_state "$vm")"
-    if [[ "$state" != "shut off" ]]; then
-      echo "VM $vm still active ($state), keeping network $NETWORK up"
-      return 1
-    fi
-  done
-
-  return 0
-}
-
+###
 # Stop machine
+###
 for host in "${HOSTS[@]}"; do
   shutdown_vm "$host"
 
-  if ! wait_for_vm_shutdown "$host" 60; then
+  if ! wait_until 60 virsh_inactive vm "$host"; then
     echo "VM $host did not shut down in time" >&2
   fi
 done
 
+###
 # Stop network only if all VMs are stopped
-if all_vms_stopped; then
-  stop_network "$NETWORK"
+###
+if [[ -z "$(virsh list --name)" ]]; then
+  virsh_stop net "$NETWORK" "Network"
+else
+  log_notice "Some VMs are still active, keeping network \"$NETWORK\" up"
 fi

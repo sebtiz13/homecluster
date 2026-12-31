@@ -12,18 +12,20 @@ source "$MISE_PROJECT_ROOT/scripts/lib/helpers.sh"
 
 # Variables
 CONFIG="$MISE_PROJECT_ROOT/.mise/assets/vms/_machines.yaml"
-NAME=${usage_host:-}
 IP=$(jaq -r --arg name "$NAME" '.machines[] | select(.name == $name) | .ip | split("/")[0]' "$CONFIG")
+
+SSH_USER=ansible
 # End variables
+
+NAME=${usage_host:-}
 
 unset CONFIG
 
 ###
 
-state="$(get_vm_state "$NAME")"
-if [ "$state" == "running" ]; then
-  ssh "ansible@$IP"
-else
+if ! virsh_active vm "$NAME"; then
   log_warn "VM \"$NAME\" is not running, use \"mise run vm:start\" first"
   exit 1
 fi
+
+ssh "$SSH_USER@$IP"
