@@ -119,6 +119,8 @@ render_cloudinit() {
 while IFS=$'\t' read -r vm_name vcpus ram_mb nic_address boot_size extra_disks; do
   if ! virsh_defined vm "$vm_name" true; then
     log_info "Creating VM: $vm_name"
+    tmpdir=$(mktemp -d -t vms.XXXXXX)
+    trap 'rm -rf "$tmpdir"' EXIT
 
     # Build disk arguments
     disk_args=(--disk "pool=${POOL_NAME},size=${boot_size},backing_store=${BASE_IMAGE},device=disk,bus=virtio")
@@ -127,7 +129,6 @@ while IFS=$'\t' read -r vm_name vcpus ram_mb nic_address boot_size extra_disks; 
     done
 
     # Generate cloud-init files in temp dir
-    tmpdir=$(mktemp -d -t vms.XXXXXX)
     chmod 0755 "$tmpdir"
     ci_args=(--arg name "$vm_name" --arg ip "$nic_address" --arg tz "$TZ" --arg key "$ssh_key")
     render_cloudinit "$CLOUDINIT_META"    "${tmpdir}/meta-data"      "${ci_args[@]}"
