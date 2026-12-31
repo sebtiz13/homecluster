@@ -15,6 +15,7 @@ source "$MISE_PROJECT_ROOT/scripts/lib/zitadel.sh"
 source "$MISE_PROJECT_ROOT/scripts/lib/openbao.sh"
 
 FORCE="${usage_force:-false}"
+APP_SLUG="${usage_application?}"
 
 # Login to Zitadel and OpenBao
 zitadel_login
@@ -25,34 +26,39 @@ bao_login
 ###
 # Retrieve application data
 ###
-if ! application=$(get_application "${usage_application?}"); then
-  log_error "Application \"${usage_application?}\" doesn't exist."
+if ! application=$(get_application "$APP_SLUG"); then
+  log_error "Application \"$APP_SLUG\" doesn't exist."
   exit 1
 fi
 if ! jaq -e '.oidc != null' <<< "$application" >/dev/null 2>&1; then
-  log_error "Application \"${usage_application?}\" haven't any oidc configuration."
+  log_error "Application \"$APP_SLUG\" has no oidc configuration."
   exit 1
 fi
 
-###
-# Zitadel creation
-###
-log_info "Create zitadel application..."
+name=$(jaq -r '.name' <<< "$application")
+cluster=$(jaq -r '.cluster' <<< "$application")
 app_name=$(jaq -r '.oidc.name' <<< "$application")
 project_name=$(jaq -r '.oidc.project' <<< "$application")
 project_id=$(zitadel_get_project_id "$project_name")
 
-oidc_config=$(jaq -n --argjson cfg "$application" '{
-  redirectUris: ($cfg.oidc.redirect_uris // []),
-  responseTypes: ($cfg.oidc.response_types // ["OIDC_RESPONSE_TYPE_CODE"]),
-  grantTypes: ($cfg.oidc.grant_types // ["OIDC_GRANT_TYPE_AUTHORIZATION_CODE"]),
-  authMethodType: ($cfg.oidc.auth_method_type // "OIDC_AUTH_METHOD_TYPE_BASIC"),
-  postLogoutRedirectUris: ($cfg.oidc.post_logout_redirect_uris // []),
-  additionalOrigins: ($cfg.oidc.additional_origins // []),
+# shellcheck disable=SC2016
+oidc_config=$(jaq -c '.oidc | {
+  redirectUris: (.redirect_uris // []),
+  responseTypes: (.response_types // ["OIDC_RESPONSE_TYPE_CODE"]),
+  grantTypes: (.grant_types // ["OIDC_GRANT_TYPE_AUTHORIZATION_CODE"]),
+  authMethodType: (.auth_method_type // "OIDC_AUTH_METHOD_TYPE_BASIC"),
+  postLogoutRedirectUris: (.post_logout_redirect_uris // []),
+  additionalOrigins: (.additional_origins // []),
   idTokenRoleAssertion: true,
   idTokenUserinfoAssertion: true
-}')
+}' <<< "$application")
 
+###
+# Zitadel creation
+###
+log_info "Create Zitadel application..."
+
+# shellcheck disable=SC2016
 list_payload=$(jaq -n --arg pid "$project_id" --arg name "$app_name" '{
   pagination: {limit: 1},
   filters: [
@@ -63,14 +69,18 @@ list_payload=$(jaq -n --arg pid "$project_id" --arg name "$app_name" '{
 list_res=$(zitadel_api POST /zitadel.application.v2.ApplicationService/ListApplications "$list_payload")
 app_id=$(jaq -r '.applications[0].applicationId // empty' <<< "$list_res")
 
+# Common payload for create/update
+# shellcheck disable=SC2016
+app_payload=$(jaq -n \
+  --arg pid "$project_id" \
+  --arg aid "$app_id" \
+  --arg name "$app_name" \
+  --argjson oidc "$oidc_config" \
+  '{projectId: $pid, name: $name, oidcConfiguration: $oidc} + (if $aid != "" then {applicationId: $aid} else {} end)')
+
 if [ -z "$app_id" ]; then
   # Create new application
-  create_payload=$(jaq -n \
-      --arg pid "$project_id" \
-      --arg name "$app_name" \
-      --argjson oidc "$oidc_config" \
-      '{projectId: $pid, name: $name, oidcConfiguration: $oidc}')
-  create_res=$(zitadel_api POST /zitadel.application.v2.ApplicationService/CreateApplication "$create_payload")
+  create_res=$(zitadel_api POST /zitadel.application.v2.ApplicationService/CreateApplication "$app_payload")
 
   client_id=$(jaq -r '.oidcConfiguration.clientId' <<< "$create_res")
   client_secret=$(jaq -r '.oidcConfiguration.clientSecret' <<< "$create_res")
@@ -80,13 +90,7 @@ elif [ "$FORCE" = "true" ]; then
   client_id=$(jaq -r '.applications[0].oidcConfiguration.clientId' <<< "$list_res")
 
   # Update application
-  update_payload=$(jaq -n \
-      --arg pid "$project_id" \
-      --arg aid "$app_id" \
-      --arg name "$app_name" \
-      --argjson oidc "$oidc_config" \
-      '{projectId: $pid, applicationId: $aid, name: $name, oidcConfiguration: $oidc}')
-  zitadel_api POST /zitadel.application.v2.ApplicationService/UpdateApplication "$update_payload" >/dev/null
+  zitadel_api POST /zitadel.application.v2.ApplicationService/UpdateApplication "$app_payload" >/dev/null
 
   # Refresh secret
   secret_payload=$(jaq -n --arg pid "$project_id" --arg aid "$app_id" '{projectId: $pid, applicationId: $aid}')
@@ -103,9 +107,6 @@ fi
 # Store in OpenBao
 ###
 log_info "Store in OpenBao..."
-name=$(jaq -r '.name' <<< "$application")
-cluster=$(jaq -r '.cluster' <<< "$application")
-
 bao kv put -mount="$cluster" "$name/oidc" \
     clientID="$client_id" \
     clientSecret="$client_secret" >/dev/null
