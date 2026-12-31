@@ -24,9 +24,10 @@ QUOTA_CLAIM_SCRIPT="$MISE_PROJECT_ROOT/.mise/assets/zitadel/actions/quotaClaim.j
 # Login to Zitadel
 ###
 log_notice "Waiting for Zitadel..."
-until [ "$(curl -s -o /dev/null -w '%{http_code}' "https://${APP_HOST}/debug/ready")" -eq 200 ]; do
-  sleep 2
-done
+if ! wait_until 300 curl -fsS -o /dev/null "https://${APP_HOST}/debug/ready"; then
+  log_error "Zitadel doesn't started in time (300s)."
+  exit 1
+fi
 
 zitadel_login
 

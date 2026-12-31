@@ -32,25 +32,25 @@ start_vm() {
   state="$(get_vm_state "$name")"
   case "$state" in
     running)
-      echo "VM $name already running"
+      log_notice "VM $name already running"
     ;;
     "shut off")
-      echo "Starting VM $name..."
+      log_info "Starting VM $name..."
       virsh start "$name"
     ;;
     paused)
-      echo "Resuming VM $name..."
+      log_info "Resuming VM $name..."
       virsh resume "$name"
       ;;
     pmsuspended)
-      echo "Waking up VM $name..."
+      log_info "Waking up VM $name..."
       virsh dompmwakeup "$name"
     ;;
     "in shutdown")
-      echo "VM $name is shutting down, not starting it now" >&2
+      log_error "VM $name is shutting down, not starting it now"
     ;;
     *)
-      echo "VM $name in unexpected state: $state" >&2
+      log_error "VM $name in unexpected state: $state"
     ;;
   esac
 }
@@ -58,7 +58,7 @@ start_vm() {
 ###
 # Start libvirt
 ###
-echo "Ensure libvirt is running"
+log_info "Ensure libvirt is running"
 for svc in libvirtd virtlogd; do
   systemctl is-active --quiet "$svc" || sudo systemctl start "$svc"
 done

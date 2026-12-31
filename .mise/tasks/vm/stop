@@ -31,22 +31,22 @@ shutdown_vm() {
   state="$(get_vm_state "$name")"
   case "$state" in
     running)
-      echo "Shutting down VM $name..."
+      log_info "Shutting down VM $name..."
       virsh shutdown "$name"
     ;;
     paused|pmsuspended)
-      echo "VM $name is $state, resuming before shutdown..."
+      log_info "VM $name is $state, resuming before shutdown..."
       virsh resume "$name"
       virsh shutdown "$name"
     ;;
     "in shutdown")
-      echo "VM $name is already shutting down..."
+      log_notice "VM $name is already shutting down..."
     ;;
     "shut off")
-      echo "VM $name already stopped"
+      log_notice "VM $name already stopped"
     ;;
     *)
-      echo "VM $name in unexpected state: $state" >&2
+      log_error "VM $name in unexpected state: $state"
     ;;
   esac
 }
@@ -60,7 +60,7 @@ for host in "${HOSTS[@]}"; do
   shutdown_vm "$host"
 
   if ! wait_until 60 virsh_inactive vm "$host"; then
-    echo "VM $host did not shut down in time" >&2
+    log_error "VM $host did not shut down in time"
   fi
 done
 
