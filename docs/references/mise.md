@@ -32,6 +32,7 @@ The following variables are defined in `mise.toml` and used by the tasks:
 | `TZ`           | Timezone for the cluster                                                  |
 | `ANSIBLE_DIR`  | Location of the Ansible playbooks                                         |
 | `OUT_DIR`      | Generated artifacts (kubeconfigs, VMs)                                    |
+| `VM_POOL_DIR`  | Path of folder for VMs pool (disks and images)                            |
 | `KUBECONFIG`   | Reference to kubeconfig (⚠️ NEED to have `salamandre` and `baku` context) |
 | `GIT_REPO_URL` | URL of the git repository                                                 |
 

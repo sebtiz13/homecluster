@@ -26,6 +26,7 @@ FNOX_PROFILE = "dev"
 TZ = "Europe/Paris"
 ANSIBLE_DIR = "./ansible"
 OUT_DIR = "{{ config_root }}/out"
+VM_POOL_DIR = "/var/lib/libvirt/images/sebtiz13"
 KUBECONFIG = "{{ env.OUT_DIR }}/kubeconfig/{{ env.APP_ENV }}.yaml"
 GIT_REPO_URL = "https://github.com/sebtiz13/homecluster"
 

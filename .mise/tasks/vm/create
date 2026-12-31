@@ -18,7 +18,6 @@ NETWORK_NAME=$(jaq --from xml -r '.. | select(.t? == "name") | .c[]' "$NETWORK_D
 
 POOL_DEFINITION="$MISE_PROJECT_ROOT/.mise/assets/vms/pool.xml"
 POOL_NAME=$(jaq --from xml -r '.. | select(.t? == "name") | .c[]' "$POOL_DEFINITION")
-POOL_DIR=$(jaq --from xml -r '.. | select(.t? == "path") | .c[]' "$POOL_DEFINITION")
 
 CONFIG="$MISE_PROJECT_ROOT/.mise/assets/vms/_machines.yaml"
 BASE_IMAGE_URL=$(jaq -r '.base_image.url' "$CONFIG")
@@ -31,6 +30,7 @@ CLOUDINIT_USER="$MISE_PROJECT_ROOT/.mise/assets/vms/cloudinit/user-data.yaml"
 # End variables
 
 LIMIT=${usage_host:-all}
+POOL_DIR=${VM_POOL_DIR?}
 
 BASE_IMAGE="$POOL_DIR/$BASE_IMAGE_NAME"
 
@@ -75,7 +75,15 @@ fi
 ###
 # Ensure is exist
 if ! grep -qx "$POOL_NAME" < <(virsh pool-list --all --name); then
-  virsh pool-define "$POOL_DEFINITION"
+  # Define folder on xml
+  POOL_DEFINITION=$(jaq --from xml --to xml --arg p "$POOL_DIR" \
+    '(.. | select(.t? == "path") | .c) = [$p]' \
+    "$POOL_DEFINITION")
+
+  # Create folder
+  sudo mkdir -p "$POOL_DIR"
+
+  virsh pool-define <(echo "$POOL_DEFINITION")
   virsh pool-build "$POOL_NAME"
 fi
 # Ensure is started
