@@ -7,7 +7,6 @@ uv = "0.13.5"
 mkcert = "1.4.4"
 kubectl = "1.37.3"
 flux2 = "2.10.1"
-kustomize = "5.8.3" # needed for `lookup('kubernetes.core.kustomize')`
 fnox = "1.52.0"
 age = "1.4.0"
 openbao = "2.7.3"
