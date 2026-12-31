@@ -10,5 +10,5 @@ source "$MISE_PROJECT_ROOT/scripts/lib/helpers.sh"
 ###
 
 log_info "Creating required folders..."
-mkdir -p "${OUT_DIR}/kubeconfig"
-mkdir -p "${OUT_DIR}/vms"
+mkdir -p "${OUT_DIR?}/kubeconfig"
+mkdir -p "${OUT_DIR?}/vms"
