@@ -22,7 +22,7 @@ POOL_DIR=$(jaq --from xml -r '.. | select(.t? == "path") | .c[]' "$POOL_DEFINITI
 
 CONFIG="$MISE_PROJECT_ROOT/.mise/assets/vms/_machines.yaml"
 BASE_IMAGE_URL=$(jaq -r '.base_image.url' "$CONFIG")
-BASE_IMAGE="$POOL_DIR/$(jaq -r '.base_image.filename' "$CONFIG")"
+BASE_IMAGE_NAME=$(jaq -r '.base_image.filename' "$CONFIG")
 IMAGE_OSINFO="$(jaq -r '.base_image.osinfo' "$CONFIG")"
 
 CLOUDINIT_META="$MISE_PROJECT_ROOT/.mise/assets/vms/cloudinit/meta-data.yaml"
@@ -31,6 +31,8 @@ CLOUDINIT_USER="$MISE_PROJECT_ROOT/.mise/assets/vms/cloudinit/user-data.yaml"
 # End variables
 
 LIMIT=${usage_host:-all}
+
+BASE_IMAGE="$POOL_DIR/$BASE_IMAGE_NAME"
 
 ###
 
@@ -88,8 +90,15 @@ fi
 ###
 if [ ! -f "$BASE_IMAGE" ]; then
   log_notice "Downloading $BASE_IMAGE_URL..."
-  sudo curl -fL --progress-bar "$BASE_IMAGE_URL" -o "$BASE_IMAGE"
-  sudo chmod 0660 "$BASE_IMAGE"
+
+  # Temporary file to safety
+  tmpfile=$(sudo mktemp "$POOL_DIR/.${BASE_IMAGE_NAME}.XXXXXX") || exit 1
+  trap 'sudo rm -f "$tmpfile"' EXIT
+
+  # Download image and move to final dest
+  sudo curl -fL --progress-bar "$BASE_IMAGE_URL" -o "$tmpfile"
+  sudo chmod 0660 "$tmpfile"
+  sudo mv -f "$tmpfile" "$BASE_IMAGE"
 fi
 
 ###
