@@ -10,7 +10,7 @@ spec:
   chart:
     spec:
       chart: litellm-helm
-      version: "1.108.22"
+      version: "1.110.4"
       sourceRef:
         kind: HelmRepository
         name: litellm

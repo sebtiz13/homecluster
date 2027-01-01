@@ -10,14 +10,14 @@ spec:
   chart:
     spec:
       chart: wallabag
-      version: "0.6.0"
+      version: "0.7.0"
       sourceRef:
         kind: HelmRepository
         name: wallabag
   values:
     image:
       # renovate: datasource=docker depName=wallabag/wallabag
-      tag: 2.6.14.1
+      tag: 2.6.15.1
 
     annotations:
       reloader.stakater.com/auto: "true"

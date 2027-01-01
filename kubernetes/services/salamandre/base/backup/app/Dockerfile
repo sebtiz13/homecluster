@@ -3,9 +3,9 @@ FROM debian:trixie-slim
 # renovate: datasource=github-releases depName=kubernetes/kubernetes
 ARG KUBE_VERSION="v1.37.3"
 # renovate: datasource=github-releases depName=jqlang/jq versioning=regex:^jq-(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$
-ARG JQ_VERSION="jq-1.8.1"
+ARG JQ_VERSION="jq-1.8.2"
 # renovate: datasource=github-releases depName=rclone/rclone
-ARG RCLONE_VERSION="v1.73.4"
+ARG RCLONE_VERSION="v1.76.1"
 
 # Add contrib source for zfs
 RUN sed -i -e 's/ main/ main contrib/g' /etc/apt/sources.list.d/debian.sources
