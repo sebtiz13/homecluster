@@ -1,4 +1,4 @@
-ansible>=14,<14.6
+ansible>=15,<15.2
 ansible-lint>=26.10,<26.11
 lxml>=6,<6.2
 libvirt-python>=12,<12.9
