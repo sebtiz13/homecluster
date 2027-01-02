@@ -8,7 +8,69 @@
 #USAGE }
 
 set -euo pipefail
-# shellcheck disable=SC1091
-source "$(dirname "$0")/../_lib.sh"
 
-run_ansible vms_destroy dev "--ask-become-pass $(limit_flag "${usage_host:-}")"
+# shellcheck source=scripts/lib/helpers.sh
+source "$MISE_PROJECT_ROOT/scripts/lib/helpers.sh"
+
+# Variables
+NETWORK_DEFINITION="$MISE_PROJECT_ROOT/.mise/assets/vms/network.xml"
+NETWORK_NAME=$(jaq --from xml -r '.. | select(.t? == "name") | .c[]' "$NETWORK_DEFINITION")
+
+POOL_DEFINITION="$MISE_PROJECT_ROOT/.mise/assets/vms/pool.xml"
+POOL_NAME=$(jaq --from xml -r '.. | select(.t? == "name") | .c[]' "$POOL_DEFINITION")
+POOL_DIR=$(jaq --from xml -r '.. | select(.t? == "path") | .c[]' "$POOL_DEFINITION")
+
+CONFIG="$MISE_PROJECT_ROOT/.mise/assets/vms/_machines.yaml"
+BASE_IMAGE="$POOL_DIR/$(jaq -r '.base_image.filename' "$CONFIG")"
+# End variables
+
+LIMIT=${usage_host:-all}
+
+unset NETWORK_DEFINITION POOL_DEFINITION
+
+###
+
+# Retrieve managed VMs (filtered with limit)
+VM_NAMES=$(jaq -r --arg limit "$LIMIT" \
+  '.machines[] | select($limit == "all" or .name == $limit) | .name' \
+  "$CONFIG")
+
+###
+# Destroy VMs
+###
+for vm_name in $VM_NAMES; do
+  # Check if VM exist
+  if ! virsh dominfo "$vm_name" &>/dev/null; then
+    continue
+  fi
+
+  log_info "Destroying VM \"$vm_name\"..."
+
+  # Stop VM before removing it
+  virsh_stop vm "$vm_name"
+
+  # Delete VM and ALL associated disks
+  virsh undefine "$vm_name" --nvram --remove-all-storage
+done
+
+###
+# Destroy network and storage pool ONLY if no VMs remain
+###
+# Usage: cleanup_virsh_resource <type> <name> <label>
+cleanup_virsh_resource() {
+  local type="$1" name="$2" label="$3"
+
+  virsh_stop "$type" "$name" "$label"
+  if virsh_defined "$type" "$name"; then
+    virsh "${type}-undefine" "$name"
+  fi
+}
+
+if [ -z "$(virsh list --all --name)" ]; then
+  log_info "No VMs remaining. Cleaning up base image, network, and pool..."
+  sudo rm -f "${BASE_IMAGE}"
+
+  # Remove Network and pool
+  cleanup_virsh_resource "net" "$NETWORK_NAME" "Network"
+  cleanup_virsh_resource "pool" "$POOL_NAME" "Pool"
+fi

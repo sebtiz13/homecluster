@@ -1,0 +1,7 @@
+#:schema https://mise.jdx.dev/schema/mise.json
+[env]
+APP_ENV = "prod"
+FNOX_PROFILE = "prod"
+
+[secrets.fnox]
+profile = "prod"

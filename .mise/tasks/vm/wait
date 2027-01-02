@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+#MISE hide=true
+#MISE description="Waiting an SSH for virtual machines"
+#USAGE flag "--host <host>" help="Limit to only specified machine" {
+#USAGE   choices "salamandre" "baku" "all"
+#USAGE   default "all"
+#USAGE }
+
+set -euo pipefail
+
+# shellcheck source=scripts/lib/helpers.sh
+source "$MISE_PROJECT_ROOT/scripts/lib/helpers.sh"
+
+# Variables
+CONFIG_FILE="$MISE_PROJECT_ROOT/.mise/assets/vms/_machines.yaml"
+ALL_HOSTS=(salamandre baku)
+
+SSH_USER=ansible
+TIMEOUT=20
+# End variables
+
+HOST_ARG=${usage_host:-}
+HOSTS=("${ALL_HOSTS[@]}")
+if [[ "$HOST_ARG" != "all" ]]; then
+  HOSTS=("$HOST_ARG")
+fi
+
+###
+
+# Usage: wait_single_vm <name>
+wait_single_vm() {
+  local name="$1"
+  if ! virsh_active vm "$name"; then
+    log_warn "VM \"$name\" is not running, use \"mise run vm:start\" first"
+    return 1
+  fi
+
+  # Retrieve VM IP and deadline for wait
+  local vm_ip deadline=$(( SECONDS + TIMEOUT ))
+  vm_ip=$(jaq -r --arg name "$name" '.machines[] | select(.name == $name) | .ip | split("/")[0]' "$CONFIG_FILE")
+
+  log_notice "Waiting SSH starting for \"$name\"..."
+  if ! wait_until "$TIMEOUT" ssh -q -o ConnectTimeout=2 -o BatchMode=yes \
+      -o StrictHostKeyChecking=no "$SSH_USER@$vm_ip" "exit"; then
+    log_error "Timeout (${TIMEOUT}s) waiting for SSH on \"$name\""
+    return 1
+  fi
+  log_notice "SSH ready for \"$name\""
+}
+
+###
+# Waiting vm(s) is ready
+###
+for host in "${HOSTS[@]}"; do
+  wait_single_vm "$host"
+done

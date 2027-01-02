@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=./machines.schema.json
+base_image:
+  url: https://cdimage.debian.org/images/cloud/bookworm/latest/debian-12-generic-amd64.qcow2
+  filename: debian-12-generic-amd64.qcow2
+  # For `virt-install --osinfo`
+  osinfo: debian12
+
+machines:
+  - name: salamandre
+    ip: 192.168.12.10/24
+    vcpus: 6
+    memory: 8192 # 8 Gib
+    boot_disk_size: 20 # 20 Gib
+    disks:
+      - size: 20 # 20 Gib
+      - size: 20 # 20 Gib
+  - name: baku
+    ip: 192.168.12.11/24
+    vcpus: 3
+    memory: 6144 # 6 Gib
+    boot_disk_size: 20 # 20 Gib
+    disks:
+      - size: 20 # 20 Gib
+      - size: 20 # 20 Gib
