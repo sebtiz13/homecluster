@@ -8,34 +8,158 @@
 #USAGE }
 
 set -euo pipefail
-# shellcheck disable=SC1091
-source "$(dirname "$0")/../_lib.sh"
 
+# shellcheck source=scripts/lib/helpers.sh
+source "$MISE_PROJECT_ROOT/scripts/lib/helpers.sh"
+
+# Variables
+NETWORK_DEFINITION="$MISE_PROJECT_ROOT/.mise/assets/vms/network.xml"
+NETWORK_NAME=$(jaq --from xml -r '.. | select(.t? == "name") | .c[]' "$NETWORK_DEFINITION")
+
+POOL_DEFINITION="$MISE_PROJECT_ROOT/.mise/assets/vms/pool.xml"
+POOL_NAME=$(jaq --from xml -r '.. | select(.t? == "name") | .c[]' "$POOL_DEFINITION")
+
+CONFIG="$MISE_PROJECT_ROOT/.mise/assets/vms/_machines.yaml"
+BASE_IMAGE_URL=$(jaq -r '.base_image.url' "$CONFIG")
+BASE_IMAGE_NAME=$(jaq -r '.base_image.filename' "$CONFIG")
+IMAGE_OSINFO="$(jaq -r '.base_image.osinfo' "$CONFIG")"
+
+CLOUDINIT_META="$MISE_PROJECT_ROOT/.mise/assets/vms/cloudinit/meta-data.yaml"
+CLOUDINIT_NETWORK="$MISE_PROJECT_ROOT/.mise/assets/vms/cloudinit/network-config.yaml"
+CLOUDINIT_USER="$MISE_PROJECT_ROOT/.mise/assets/vms/cloudinit/user-data.yaml"
+# End variables
+
+LIMIT=${usage_host:-all}
+POOL_DIR=${VM_POOL_DIR?}
+
+BASE_IMAGE="$POOL_DIR/$BASE_IMAGE_NAME"
+
+ssh_key=$(fnox_get VM_SSH_KEY)
+
+###
+
+# Check if ssh key exist
+if [ -z "$ssh_key" ]; then
+  log_error "Could not found ssh key, please run \"mise run credentials:init\""
+fi
+
+###
 # Start libvirt
-echo "Ensure libvirt is running"
+###
+log_notice "Ensure libvirt is running"
 systemctl is-active --quiet libvirtd || sudo systemctl start libvirtd
 systemctl is-active --quiet virtlogd || sudo systemctl start virtlogd
 
+###
 # Create root CA if not exist
+###
 if [ ! -f "${OUT_DIR?}/vms/rootCA.pem" ]; then
-  echo "Creating CA certificates"
+  log_notice "Creating CA certificates"
   CAROOT="${OUT_DIR?}/vms" mkcert -install
 fi
 
-# Reference SSH key
-if [ ! -f "${OUT_DIR?}/vms/ssh_key_path" ]; then
-  echo "Enter the public ssh key file you want use [~/.ssh/id_ed25519.pub]:"
-  IFS= read -r key_path
-  key_path=${key_path:-~/.ssh/id_ed25519.pub}
-  key_path=$(realpath -s "${key_path/#\~/$HOME}") # Resolve relative path
+###
+# Ensure network if ready
+###
+# Ensure is exist
+if ! virsh_defined net "$NETWORK_NAME"; then
+  virsh net-define "$NETWORK_DEFINITION"
+fi
+# Ensure is started
+virsh_start net "$POOL_NAME" "Network"
 
-  if [ ! -f "$key_path" ]; then
-    echo "File \"$key_path\" doesn't exist"
-    exit 1
-  else
-    echo "$key_path" > "${OUT_DIR?}/vms/ssh_key_path"
-  fi
+###
+# Ensure pool if ready
+###
+# Ensure is exist
+if ! virsh_defined pool "$POOL_NAME"; then
+  # Define folder on xml
+  POOL_DEFINITION=$(jaq --from xml --to xml --arg p "$POOL_DIR" \
+    '(.. | select(.t? == "path") | .c) = [$p]' \
+    "$POOL_DEFINITION")
+
+  # Create folder
+  sudo mkdir -p "$POOL_DIR"
+
+  virsh pool-define <(echo "$POOL_DEFINITION")
+  virsh pool-build "$POOL_NAME"
+fi
+# Ensure is started
+virsh_start pool "$POOL_NAME" "Pool"
+
+###
+# Download VM image
+###
+if [ ! -f "$BASE_IMAGE" ]; then
+  log_notice "Downloading $BASE_IMAGE_URL..."
+
+  # Temporary file to safety
+  tmpfile=$(sudo mktemp "$POOL_DIR/.${BASE_IMAGE_NAME}.XXXXXX") || exit 1
+  trap 'sudo rm -f "$tmpfile"' EXIT
+
+  # Download image and move to final dest
+  sudo curl -fL --progress-bar "$BASE_IMAGE_URL" -o "$tmpfile"
+  sudo chmod 0660 "$tmpfile"
+  sudo mv -f "$tmpfile" "$BASE_IMAGE"
 fi
 
-echo "Running ansible"
-run_ansible vms_create dev "--ask-become-pass $(limit_flag "${usage_host:-}")"
+###
+# Provisioning VM
+###
+
+# Render cloud-init template
+render_cloudinit() {
+  local tpl="$1" out="$2"
+  shift 2
+  jaq -rn --rawfile tpl "$tpl" "$@" \
+    '$tpl | gsub("\\$VM_NAME"; $name) | gsub("\\$NIC_ADDRESS"; $ip) | gsub("\\$TZ"; $tz) | gsub("\\$SSH_KEY"; $key)' \
+    > "$out"
+}
+
+while IFS=$'\t' read -r vm_name vcpus ram_mb nic_address boot_size extra_disks; do
+  if ! virsh_defined vm "$vm_name" true; then
+    log_info "Creating VM: $vm_name"
+    tmpdir=$(mktemp -d -t vms.XXXXXX)
+    trap 'rm -rf "$tmpdir"' EXIT
+
+    # Build disk arguments
+    disk_args=(--disk "pool=${POOL_NAME},size=${boot_size},backing_store=${BASE_IMAGE},device=disk,bus=virtio")
+    for d_size in $extra_disks; do
+      disk_args+=(--disk "pool=${POOL_NAME},size=${d_size},device=disk,bus=virtio")
+    done
+
+    # Generate cloud-init files in temp dir
+    chmod 0755 "$tmpdir"
+    ci_args=(--arg name "$vm_name" --arg ip "$nic_address" --arg tz "$TZ" --arg key "$ssh_key")
+    render_cloudinit "$CLOUDINIT_META"    "${tmpdir}/meta-data"      "${ci_args[@]}"
+    render_cloudinit "$CLOUDINIT_NETWORK" "${tmpdir}/network-config" "${ci_args[@]}"
+    render_cloudinit "$CLOUDINIT_USER"    "${tmpdir}/user-data"      "${ci_args[@]}"
+    chmod 0440 "${tmpdir}"/*
+
+    sudo virt-install \
+      --name "$vm_name" \
+      --vcpus "$vcpus" --memory "$ram_mb" \
+      --osinfo "$IMAGE_OSINFO" \
+      --import \
+      --virt-type kvm \
+      "${disk_args[@]}" \
+      --network "network=${NETWORK_NAME},model=virtio" \
+      --cloud-init "meta-data='${tmpdir}/meta-data',network-config='${tmpdir}/network-config',user-data='${tmpdir}/user-data',disable=on" \
+      --graphics none \
+      --console pty,target_type=serial \
+      --noautoconsole
+
+    rm -rf "$tmpdir"
+  fi
+
+  # Ensure VM is running
+  virsh_start vm "$vm_name"
+done < <(
+  jaq -r --arg limit "$LIMIT" '
+    .machines[]
+    | select($limit == "all" or .name == $limit)
+
+    | [.name, .vcpus, .memory, .ip, .boot_disk_size, ([.disks[]?.size] | join(" "))]
+    | @tsv
+  ' "$CONFIG"
+)

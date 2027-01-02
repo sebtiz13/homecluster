@@ -5,7 +5,7 @@
 The underlying cluster nodes can be fully updated by using the following command:
 
 ```sh
-mise run node:setup <environment>
+mise run node:setup
 ```
 
 ## Kubernetes
@@ -14,7 +14,10 @@ Currently for updating kubernetes you need to run same command as [Operating Sys
 
 ## Services
 
-Updates of the running services and containers are done via Pull Requests by **Renovate Bot** which fits perfectly into the GitOps based workflow of Flux. It continuously checks the following data sources for new versions and creates Pull Requests to adapt them inside the cluster:
+Updates of the running services and containers are done via Pull Requests by
+**Renovate Bot** which fits perfectly into the GitOps based workflow of Flux.
+It continuously checks the following data sources for new versions and creates
+Pull Requests to adapt them inside the cluster:
 
 - Container images
 - Helm Charts

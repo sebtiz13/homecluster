@@ -146,13 +146,3 @@
   ansible.builtin.service:
     name: k3s
     state: restarted
-
-- name: Wait node started
-  delegate_to: localhost
-  become: false
-  kubernetes.core.k8s_info:
-    kubeconfig: "{{ kubeconfig_tmp_path }}"
-    context: "{{ inventory_hostname }}"
-    kind: Node
-    name: "{{ inventory_hostname }}"
-    wait: true

@@ -4,7 +4,11 @@
 
 set -euo pipefail
 
-echo "Creating required folders..."
-mkdir -p "${OUT_DIR}/kubeconfig"
-mkdir -p "${OUT_DIR}/credentials/"{dev,production}
-mkdir -p "${OUT_DIR}/vms"
+# shellcheck source=scripts/lib/helpers.sh
+source "$MISE_PROJECT_ROOT/scripts/lib/helpers.sh"
+
+###
+
+log_info "Creating required folders..."
+mkdir -p "${OUT_DIR?}/kubeconfig"
+mkdir -p "${OUT_DIR?}/vms"

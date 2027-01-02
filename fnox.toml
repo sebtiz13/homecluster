@@ -1,0 +1,21 @@
+#:schema https://fnox.jdx.dev/schema.json
+default_provider = "plain"
+
+[providers.plain]
+type = "plain"
+
+[profiles.dev]
+[profiles.dev.secrets]
+DOMAIN_NAME = { default = "local.vm", sensitive = false }
+# SMTP
+SMTP_HOST = { default = "mailhog.mailhog.svc", sensitive = false }
+SMTP_PORT = { default = "1025", sensitive = false }
+SMTP_USERNAME = { default = "contact@local.vm", sensitive = false }
+SMTP_PASSWORD = { default = "password" }
+
+[profiles.prod]
+[profiles.prod.secrets]
+DOMAIN_NAME = { sensitive = false }
+SMTP_HOST = { sensitive = false }
+SMTP_PORT = { sensitive = false }
+SMTP_USERNAME = { sensitive = false }

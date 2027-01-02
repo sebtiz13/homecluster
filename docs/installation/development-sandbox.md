@@ -20,9 +20,7 @@ For the full list of available commands, see the [commands reference](../referen
 ### Install the following packages
 
 - [Mise](https://mise.jdx.dev/)
-- [openSSL](https://www.openssl.org/)
 - [argon2](https://github.com/P-H-C/phc-winner-argon2)
-- [pwgen](https://sourceforge.net/projects/pwgen/)
 
 #### Development exclusive
 
@@ -69,12 +67,15 @@ Virtual machines are managed with the `vm:*` tasks, see the
 
 Use the following command for connect to the machine in SSH :
 
-```sh
-# Salamandre
-ssh ansible@192.168.12.10
-# Baku
-ssh ansible@192.168.12.11
-```
+- Via mise : `mise run vm:ssh <host>`
+- Manual command :
+
+  ```sh
+  # Salamandre
+  ssh ansible@192.168.12.10
+  # Baku
+  ssh ansible@192.168.12.11
+  ```
 
 > [!TIP]
 > To ignore SSH fingerprint you can add following lines to your `~/.ssh/config` file.
