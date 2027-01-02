@@ -56,7 +56,7 @@ upsert_k8s_secret() {
 ###
 # Deploy core components
 if ! kubectl get gitrepositories.source.toolkit.fluxcd.io --context="$HOST" \
-  -n "$APP_NAMESPACE" "$APP_NAMESPACE" &>/dev/null; then
+  -n "$APP_NAMESPACE" "$KUSTOMIZE_NAME" &>/dev/null; then
     log_notice "Deploying flux components..."
     kubectl apply --context="$HOST" --server-side -f "$FLUX_MANIFEST" >/dev/null
 else
@@ -119,5 +119,5 @@ fi
 ###
 if [ "${FLUX_DEPLOYED:-false}" == "true" ]; then
   log_notice "Refreshing flux..."
-  flux reconcile kustomization flux-system --context="$HOST" "$KUSTOMIZE_NAME" >/dev/null 2>&1
+  flux reconcile kustomization --context="$HOST" "$KUSTOMIZE_NAME" >/dev/null 2>&1
 fi
