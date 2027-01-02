@@ -20,19 +20,13 @@ limit_flag() {
 run_ansible() {
   local step=$1
   local raw_rest=${2-}
-  local rest environment
-
-  if [ "$APP_ENV" == "prod" ]; then
-    environment=production
-  else
-    environment=dev
-  fi
+  local rest
 
   # Handle rest arg
   IFS=" " read -r -a rest <<< "$raw_rest"
   rest+=(--extra-vars "root_domain=${DOMAIN_NAME:?}")
 
-  cd "$ANSIBLE_DIR" && ansible-playbook --inventory "inventories/$environment" "${rest[@]}" "$step.yaml"
+  cd "$ANSIBLE_DIR" && ansible-playbook --inventory "inventories/$APP_ENV" "${rest[@]}" "$step.yaml"
   cd ~- || return
 }
 

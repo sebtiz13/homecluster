@@ -172,7 +172,7 @@ bao kv put -mount=salamandre smtp \
 log_notice "Secret \"salamandre/smtp\" has been created."
 
 # OVH API credentials
-if [ "$APP_ENV" == "prod" ]; then
+if [ "$APP_ENV" == "production" ]; then
   bao kv put -mount=salamandre ovh \
       applicationKey="$(fnox_get OVH_APPLICATION_KEY)" \
       applicationSecret="$(fnox_get OVH_APPLICATION_SECRET)" \
